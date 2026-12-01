@@ -713,6 +713,11 @@
     .swatch:not(.big):has(> .lbl) .lbl { font-size: 13px; }
     .swatch:not(.big):has(> .lbl) { width: 63px; }
   }
+  /* the "+" tiles (draw / add one) read as part of the palette: a dashed tile outline the size of their neighbours */
+  .swatch.addTile { background: transparent; border: 2px dashed #6d7396; color: #cfd3e6; }
+  .swatch.addTile:hover { border-color: var(--accent); color: var(--accent); }
+  .swatch-row:has(> .swatch .lbl) > .swatch.addTile { width: 58px; height: 70px; }
+  @media (min-width: 1500px) and (min-height: 820px) { .swatch-row:has(> .swatch .lbl) > .swatch.addTile { width: 63px; } }
 </style>
 </head>
 <body>
@@ -919,11 +924,11 @@
         <button class="tbtn" id="redoBtn" title="Redo" disabled><span class="ic" data-px="redo"></span>Redo</button>
       </div>
       <div class="tgroup" id="grpBoard">
-        <button class="tbtn" id="resetBtn" title="Reset to start"><span class="ic" data-px="reset"></span><span class="lf">Reset to start</span><span class="ls">Reset</span></button>
-        <button class="tbtn quiet" id="clearAllBtn" title="Clear board"><span class="ic" data-px="clear"></span><span class="lf">Clear board</span><span class="ls">Clear</span></button>
+        <button class="tbtn" id="resetBtn" title="Reset to start: put the pieces back where they began. Keeps everything you built."><span class="ic" data-px="reset"></span><span class="lf">Reset to start</span><span class="ls">Reset</span></button>
+        <button class="tbtn quiet" id="clearAllBtn" title="Clear all: every room, door and character (Undo brings it back)"><span class="ic" data-px="clear"></span><span class="lf">Clear all</span><span class="ls">Clear</span></button>
       </div>
       <div class="tgroup" id="grpProject">
-        <button class="tbtn quiet" id="newProjectBtn" title="New project"><span class="ic" data-px="new"></span><span class="lf">New project</span><span class="ls">New</span></button>
+        <button class="tbtn quiet" id="newProjectBtn" title="New project: replaces this one with a fresh field (Undo brings it back)"><span class="ic" data-px="new"></span><span class="lf">New project</span><span class="ls">New</span></button>
         <button class="tbtn" id="saveProjectBtn" title="Save project"><span class="ic" data-px="save"></span><span class="lf">Save project</span><span class="ls">Save</span></button>
         <button class="tbtn" id="loadProjectBtn" title="Load project"><span class="ic" data-px="load"></span><span class="lf">Load project</span><span class="ls">Load</span></button>
         <input type="file" id="loadProjectInput" accept="application/json,.json" style="display:none;">
@@ -1155,7 +1160,7 @@
   function temperamentDisplayName(temp) { return CHARACTER_DISPLAY_NAMES[temp] || temp; }
   // A def's display name: a built-in one (name still equals its temperament, as in every old save) shows the new name.
   function defDisplayName(def) { return (def && def.name === def.temperament && CHARACTER_DISPLAY_NAMES[def.name]) || (def ? def.name : ""); }
-  const GEOMETRY_LABELS = { cannon2: "cannon", [BOMB2_GEOMETRY]: "bomb", [PUSH_BUTTON_GEOMETRY]: "switch", barrier: "Gate", gravitywell: "black hole", [LOCKED_DOOR_GEOMETRY]: "locked door" };
+  const GEOMETRY_LABELS = { cannon2: "cannon", [BOMB2_GEOMETRY]: "bomb", [PUSH_BUTTON_GEOMETRY]: "switch", barrier: "gate", gravitywell: "black hole", [LOCKED_DOOR_GEOMETRY]: "locked door" };
 
   // Palette-swatch colors only. In-game, "none" geometry/modifier renders as nothing (or a
   // faint tint for a none+modifier tile) — see drawGameplayTile().
@@ -1623,9 +1628,11 @@
     el._cap = text;
     if (name) el._pname = name;
   }
-  let descPlain = null, descRefresh = () => {};
+  let descPlain = null, descPlainKey = null, descRefresh = () => {};
+  // a plain message belongs to the project / room / mode it was shown in; a New project, an edit, a room change or Play clears it
+  const descCtx = () => appMode + "|" + currentRoomId + "|" + rooms.length + "|" + editSerial;
   // a plain message for the line (a Surprise Me caption, "Place a player first."); pointing at a piece replaces it
-  function setCaption(text) { descPlain = text || null; descRefresh(); }
+  function setCaption(text) { descPlain = text || null; descPlainKey = descPlain ? descCtx() : null; descRefresh(); }
   // v2.9: color-coded switch/plate channels. A small fixed palette, same "pick one" pattern as
   // any other swatch row — "none" (the default) means a switch keeps its original v2.2 behavior
   // (flip the shared gravity toggle) and a door/solid tile is unconditional, exactly as before.
@@ -5227,7 +5234,7 @@
       container.appendChild(sw);
     });
     const plus = document.createElement("div");
-    plus.className = "swatch";
+    plus.className = "swatch addTile";
     plus.title = "Draw a new background tile";
     wireCaption(plus, CAPTION_TEXT["draw-own"]);
     plus.style.fontSize = "22px";
@@ -5299,7 +5306,7 @@
     });
     groundSlotIds.forEach(id => renderGroundSkinSwatch(container, id));
     const plus = document.createElement("div");
-    plus.className = "swatch";
+    plus.className = "swatch addTile";
     plus.title = "Create a new ground tile";
     wireCaption(plus, CAPTION_TEXT["draw-own"]);
     plus.style.fontSize = "22px";
@@ -5446,7 +5453,7 @@
     container.innerHTML = "";
     lethalSlotIds.forEach(id => renderGroundSkinSwatch(container, id));
     const plus = document.createElement("div");
-    plus.className = "swatch";
+    plus.className = "swatch addTile";
     plus.title = "Create a new lethal tile";
     wireCaption(plus, CAPTION_TEXT["draw-own"]);
     plus.style.fontSize = "22px";
@@ -5628,7 +5635,7 @@
       container.appendChild(sw);
     });
     const plus = document.createElement("div");
-    plus.className = "swatch";
+    plus.className = "swatch addTile";
     plus.title = "Create a new collectible";
     wireCaption(plus, CAPTION_TEXT["draw-own"]);
     plus.style.fontSize = "22px";
@@ -5752,7 +5759,7 @@
     // Every enemy is its own slot with its own behavior and look; the row starts with one (shown as a stand-in until it is
     // first used, so an untouched project stays "empty") and the "+" keeps adding more. Labels are the enemy's name.
     const plus = document.createElement("div");
-    plus.className = "swatch";
+    plus.className = "swatch addTile";
     plus.title = "Add another enemy";
     wireCaption(plus, CAPTION_TEXT["pl-addEnemy"]);
     plus.style.fontSize = "22px";
@@ -5883,7 +5890,7 @@
       container.appendChild(sw);
     });
     const plus = document.createElement("div");
-    plus.className = "swatch";
+    plus.className = "swatch addTile";
     plus.title = "Create a new custom actor";
     wireCaption(plus, CAPTION_TEXT["draw-own"]);
     plus.style.fontSize = "22px";
@@ -12192,6 +12199,10 @@
     const keyOf = e => ({ host: (e.parentElement.closest("[id]") || {}).id, name: pieceName(e) });
     const byPick = pk => pk && [...pal.querySelectorAll(PIECE)].find(e => usable(e) && keyOf(e).host === pk.host && keyOf(e).name === pk.name);
     function refresh() {
+      if (descPlain && descPlainKey !== descCtx()) { // stale: it described something that is no longer on screen
+        const stale = descPlain; descPlain = null; descPlainKey = null; lastSurpriseCaption = "";
+        const m = document.getElementById("messCaption"); if (m && m.textContent === stale && m.dataset.idle) m.textContent = m.dataset.idle;
+      }
       const hov = useHover ? pal.querySelector(".swatch:hover, .presetSwatch:hover") : null;
       const tp = !useHover ? byPick(touchPick) : null;
       const foc = document.activeElement;
@@ -15820,7 +15831,7 @@
     };
     const $ = id => document.getElementById(id);
     const caption = $("messCaption");
-    const IDLE = caption.textContent;
+    const IDLE = caption.textContent; caption.dataset.idle = IDLE;
     function setMessCaption(t) { caption.textContent = t || IDLE; }
     function wire(el, text) {
       el.addEventListener("mouseenter", () => setMessCaption(text));
