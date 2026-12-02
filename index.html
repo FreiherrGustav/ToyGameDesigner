@@ -2185,7 +2185,7 @@
     doorLinks = {};
     currentRoomId = null;
     playerRoomId = null;
-    const first = createEmptyRoom("room 1");
+    const first = createEmptyRoom("Room 1");
     rooms.push(first);
     activateRoom(first.id);
   }
@@ -10711,7 +10711,7 @@
     // unused color (or no color at all): a brand-new room, same as the original v2.4 default —
     // its auto-generated return door just shares this color now, no longer a special case, only
     // the first ordinary instance of the pairing rule above.
-    const newRoom = createEmptyRoom("room " + (rooms.length + 1));
+    const newRoom = createEmptyRoom("Room " + (rooms.length + 1));
     paintSkyBackdrop(newRoom.backgroundBoard, COLS);
     newRoom.board[gy][gx] = gameplayKey("door", "none");
     newRoom.colorBoard[gy][gx] = color;
@@ -13741,7 +13741,8 @@
       const btn = document.createElement("button");
       btn.className = "tbtn" + (room.id === currentRoomId ? " active" : "");
       btn.textContent = room.name + (room.id === playerRoomId ? " •" : "");
-      btn.title = room.id === playerRoomId ? room.name + " — the player is here" : room.name;
+      const surpSeed = room.surprises && room.surprises[0] && room.surprises[0].seed;
+      btn.title = (room.id === playerRoomId ? room.name + " — the player is here" : room.name) + ". Double-click to rename." + (surpSeed != null ? " (Surprise #" + surpSeed + ")" : "");
       btn.addEventListener("click", () => {
         if (room.id === currentRoomId) return;
         activateRoom(room.id);
@@ -14587,6 +14588,12 @@
   // The button. Returns a small report object (also handy from the console: surpriseMe(4821)).
   // opts.full "new": build into a new room tab (also what happens automatically when the design does not fit the room). Nothing is ever overwritten.
   // opts.templateId names the design to build; opts.live skips the frozen start (Try me).
+  // A Surprise room is named after its design (the same name the caption shows), kept to the 24 characters a room name can hold.
+  function surpriseRoomName(name, suffix) {
+    name = String(name || "Surprise"); suffix = suffix || "";
+    const room = 24 - suffix.length;
+    return (name.length > room ? name.slice(0, room - 1).trimEnd() + "…" : name) + suffix;
+  }
   function surpriseMe(seed, opts) {
     if (appMode !== "build") return null;
     setGamePaused(false); buildPausedMemory = false; // Surprise Me starts things running
@@ -14605,7 +14612,7 @@
     if (spec.failed) { log("Surprise me couldn't build #" + seed + " — try again."); return spec; }
     pushUndoSnapshot(); // the whole press is one undo step
     if (newRoomMode) {
-      const nr = createEmptyRoom(opts.tryme ? "try me" : "surprise #" + seed);
+      const nr = createEmptyRoom(opts.tryme ? "Try me" : surpriseRoomName(spec.name, ""));
       if (opts.tryme) nr.tryMe = true;
       rooms.push(nr);
       activateRoom(nr.id);
@@ -14618,7 +14625,7 @@
     // later parts of a multi-room template: one new room tab each, joined to the first by door pairs
     const partRooms = [room.id];
     (spec.extra || []).forEach((part, i) => {
-      const nr = createEmptyRoom("surprise #" + seed + " (" + (i + 2) + ")");
+      const nr = createEmptyRoom(surpriseRoomName(spec.name, " " + (i + 2)));
       rooms.push(nr);
       activateRoom(nr.id);
       if (surpriseApplySpec(part, true, seed)) playerPlaced = true;
@@ -14639,7 +14646,7 @@
     room.surprises = (room.surprises || []).concat([{ seed, templateId: spec.templateId, rect, sig: surpriseRectSignature(rect), edit: editSerial }]);
     renderRoomTabs();
     renderAll();
-    const caption = opts.tryme ? "Try me: " + spec.name : "Surprise #" + seed + ": " + spec.name;
+    const caption = opts.tryme ? "Try me: " + spec.name : "Surprise: " + spec.name;
     lastSurpriseCaption = caption;
     setCaption(caption);
     let extra = "";
