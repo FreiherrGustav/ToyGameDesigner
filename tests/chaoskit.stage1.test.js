@@ -150,8 +150,8 @@ const PANEL_INFO = () => {
     const u0 = await p.evaluate(() => window.__ev("()=>undoStack.length")());
     await p.click("#mkSurprise"); await p.waitForTimeout(500);
     const u1 = await p.evaluate(() => window.__ev("()=>({u:undoStack.length,rooms:rooms.length,cap:lastSurpriseCaption})")());
-    ok(u1.u === u0 + 1 && u1.cap.startsWith("Surprise #"), tag + " Surprise Me press = one undo step and a Surprise caption (" + u1.cap + ")");
-    ok((await p.evaluate(() => document.getElementById("messCaption").textContent)).startsWith("Surprise #"), tag + " the Make a Mess caption bar shows it");
+    ok(u1.u === u0 + 1 && u1.cap.startsWith("Surprise: "), tag + " Surprise Me press = one undo step and a Surprise caption (" + u1.cap + ")");
+    ok((await p.evaluate(() => document.getElementById("messCaption").textContent)).startsWith("Surprise: "), tag + " the Make a Mess caption bar shows it");
     // placeholders do nothing
     const before = await p.evaluate(() => window.__ev("()=>JSON.stringify([undoStack.length,actors.length,rooms.length])")());
     // (no placeholder buttons are left after Stage 4: all eight are live and covered by the stage 2-4 tests)

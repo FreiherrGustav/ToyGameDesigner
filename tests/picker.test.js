@@ -109,7 +109,7 @@ function mulberry(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0
   await pr.close();
   const ph = await mk("file://" + tmp + "#surprise=lavalamp");
   const hs = await ph.evaluate(() => ({ cap: window.__p.cap(), rooms: window.__p.rooms() }));
-  ok(/Lava|lamp|Lamp|Blob|blob/i.test(hs.cap) || hs.cap.indexOf("Surprise #") === 0, "#surprise=lavalamp builds that design: " + hs.cap);
+  ok(/Lava|lamp|Lamp|Blob|blob/i.test(hs.cap) || hs.cap.indexOf("Surprise: ") === 0, "#surprise=lavalamp builds that design: " + hs.cap);
   const ph2 = await mk("file://" + tmp + "#surprise=10002:rink"); // a retired seed link: unknown template id now, must not crash
   await ph2.close(); await ph.close();
   ok(errors.length === 0, "no page errors in the tab-reuse and link tests " + (errors[0] || ""));

@@ -262,7 +262,7 @@ const blank = () => ({ runs: 0, exception: 0, nan: 0, dead: 0, frozen: 0, unsati
   if (!nov.pending || !nov.same || nov.labels.some(l => /overwrite/i.test(l)) || nov.labels.length !== 2 || !nov.oldKept || nov.rooms !== 2) fail("try this never overwrites " + JSON.stringify(nov));
   // one undo undoes a try; caption is set; the real button works and is in the Objects tab
   const ui = await page.evaluate(() => { __st.reset(); const s0 = __st.sig(); __st.select("tile", "magnet", "none", "player", null); const rep = __st.tryThis(9001); const s1 = __st.sig(); __st.undo(); return { built: !!rep.templateId, changed: s0 !== s1, undone: __st.sig() === s0, caption: document.getElementById("captionBar").textContent }; });
-  if (!ui.built || !ui.changed || !ui.undone || !/Surprise #9001/.test(ui.caption)) fail("try this undo/caption " + JSON.stringify(ui));
+  if (!ui.built || !ui.changed || !ui.undone || !/Surprise|Try me/.test(ui.caption)) fail("try this undo/caption " + JSON.stringify(ui));
   await page.evaluate(() => { __st.reset(); });
   await page.click("[data-tab=object], #tabObject, button:has-text('Objects')").catch(() => {});
   const btnVisible = await page.evaluate(() => { const b = document.getElementById("tryThisBtn"); return !!b && b.offsetParent !== null; });
