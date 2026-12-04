@@ -1912,6 +1912,7 @@
   let keyChannelsUnlocked = {};    // color -> true once a same-color Key was picked up this session
   let lastHeartCount = 1;          // HUD only: detects a heart being spent so it can pop
   let collectedPowerups = [];      // Build-only: {roomId, actor} so "Reset to start" can bring them back
+  let clearAllSeen = false; // "clear the enemies" rule has seen a live enemy this Play session
   let playSessionEnded = null; // null while playing; "win" or "lose" once a session resolves — freezes the frame loop
   let endShownAt = null; // gameNow() when the win / game over screen began (drives the confetti, title pop and button fade-in)
   const END_ACTIONS_DELAY_MS = 900; // the beat before the buttons (and any-key restart) work, so a mashed key cannot skip the celebration
@@ -2208,7 +2209,7 @@
     playReadyUntil = null;
     clearGameTimers(); // every pending delayed reaction belongs to the session that just ended
     levelResetTimer = null; levelResetPending = false; // a restart/exit cancels any death-reset still counting down
-    checkpoint = null;
+    checkpoint = null; clearAllSeen = false;
     spareHearts = 0; starTimer = 0; keyChannelsUnlocked = {}; lockedDoorsOpen = {}; collectedPowerups = [];
   }
   function enterPlayMode() {
@@ -7722,6 +7723,33 @@
   }
   // Collecting everything wins ONLY when the game has no goal tile — a goal always takes over.
   function maybeRoundCompleteFromCollectibles() { if (!gameHasGoalTile() && countCollectibles() === 0) roundComplete(); }
+  // "Clear the enemies" win. Only when nothing else can win the game: no goal tile and no ordinary collectible anywhere
+  // (power-ups don't count), and only for characters set to "stays gone" (the opt-in: a harmless "comes back" enemy
+  // never counts, and spawner-made ones never count). It arms the first moment such an enemy is alive in Play, and
+  // wins when the last one is gone (lava, blast, squash, black hole). A game that never had one never wins this way.
+  function clearAllRoomActors(r) { return r.id === currentRoomId ? actors : r.actors; }
+  function clearAllEnemyCount() {
+    let n = 0;
+    for (const r of rooms) for (const a of clearAllRoomActors(r)) {
+      if (a.isPlayer || a.destroyed || a.spawnerKey) continue;
+      const d = actorDefs[a.defId];
+      if (d && npcStaysGone(d) && (isSteeringCharacter(d.temperament) || d.temperament === "stationary")) n++;
+    }
+    return n;
+  }
+  function clearAllIsRule() {
+    if (gameHasGoalTile()) return false;
+    for (const r of rooms) for (const a of clearAllRoomActors(r)) {
+      const d = actorDefs[a.defId];
+      if (d && d.temperament === "collectible" && !POWERUP_DEF_IDS.includes(a.defId)) return false;
+    }
+    return true;
+  }
+  function checkClearAllWin() {
+    if (appMode !== "play" || playSessionEnded) return;
+    if (!clearAllSeen) { if (clearAllIsRule() && clearAllEnemyCount() > 0) clearAllSeen = true; return; }
+    if (clearAllEnemyCount() === 0 && clearAllIsRule()) { log("All the enemies are gone!"); clearAllSeen = false; roundComplete(); }
+  }
 
   // Ends a Play session in victory — distinct from Build's reset-and-keep-tinkering loop, and
   // distinct from a mid-game reset with lives remaining: this freezes the session (see frame())
@@ -10339,6 +10367,7 @@
     if (!roomTransition) {
       tickSpawners(dt);
     }
+    if (appMode === "play" && !roomTransition) checkClearAllWin();
     if (appMode === "play" && !roomTransition) {
       updateCamera(dt);
       checkRunnerFailState(player);
@@ -16961,7 +16990,7 @@
       checkWhooshSurface, fanAccelFor, radialForceAccelFor, magnetActiveAt, magnetHoldsActor, isStuckToSticky, isOnStickyGround,
       resolveAxis, capBounceSpeed, applyBouncyWallKick, actorBlockedByTiles, actorBlockedByOtherPushables, shovePushables, triggerImpact, impactWobbleValue, gameplayTileAt,
       currentSkinFrame, currentBackgroundArt, cloudDriftOffset, drawCloudOverlays, idleLifeFor, drawArtStretched, drawSparkle,
-      countCollectibles, gameHasGoalTile, starActive, takePlayerHit, collectPowerup, shadeHex, tintedKeyArt,
+      clearAllRoomActors, clearAllEnemyCount, clearAllIsRule, checkClearAllWin, countCollectibles, gameHasGoalTile, starActive, takePlayerHit, collectPowerup, shadeHex, tintedKeyArt,
       roundComplete, maybeRoundCompleteFromCollectibles, resolveActorContact,
       reflectActorsApart, exchangeAlong, actorMass, pushApart, triggerHazard, triggerLethalHazard, triggerBouncyLaunch, triggerTrap,
       triggerGoal, triggerFlip, triggerCannon, tickCannonLoad, fireLoadedCannon, triggerBombArm, cancelBombArm, detonateBombAt, triggerWarp,
@@ -17231,6 +17260,7 @@
   let score = 0, intensity = 0;
   let lives = DEFAULT_LIVES;
   let spareHearts = 0, starTimer = 0, keyChannelsUnlocked = {}, lockedDoorsOpen = {}, collectedPowerups = [], lastHeartCount = 1;
+  let clearAllSeen = false;
   let playSessionEnded = null;
   let endShownAt = null;
   let cloudDriftT0 = 0;
@@ -17292,7 +17322,7 @@
     roomTransition = null;
     score = 0; intensity = 0;
     lives = DEFAULT_LIVES;
-    spareHearts = 0; starTimer = 0; keyChannelsUnlocked = {}; lockedDoorsOpen = {};
+    spareHearts = 0; starTimer = 0; keyChannelsUnlocked = {}; lockedDoorsOpen = {}; clearAllSeen = false;
     playSessionEnded = null; endShownAt = null;
     clearGameTimers();
     levelResetTimer = null; levelResetPending = false;
