@@ -8446,6 +8446,9 @@
       const cellKey = targetBoard[y][x];
       const tile = cellKey ? GAMEPLAY_TILE_DEFS[cellKey] : null;
       if (!tile) return;
+      // Lava and fire are indestructible by default: a blast (including the one a bomb sets off
+      // while sitting in a lava/fire cell) never erases them.
+      if (BLAST_PROOF_SKINS.includes((isHot ? groundSkinBoard : room.groundSkinBoard)[y][x])) return;
       const isBombItself = x === gx && y === gy;
       // Object-to-object interaction matrix: "a bomb's blast should detonate any other bomb
       // caught in its radius" — the single most universally-expected "bomb" behavior in any game
@@ -8772,6 +8775,7 @@
   // Lethal ground is per-tile for hand-placed characters in Play: lava swallows (the character is gone until the
   // level restarts); fire, spikes, mines, custom and plain lethal tiles send it back to its start.
   const LETHAL_SWALLOW_SKINS = ["lthLava"];
+  const BLAST_PROOF_SKINS = ["lthLava", "lthFire"];
   function checkNpcLethalContacts(actor) {
     if (actor.destroyed) return;
     if (roomHasFloatingMovers() && moverFloatsUnder(actor)) return; // riding a log over lava/water
@@ -17111,6 +17115,7 @@
       `const BOMB_IMPACT_DETONATE_SPEED = ${BOMB_IMPACT_DETONATE_SPEED};`,
       `const BOMB_FALL_DETONATE_TILES = ${BOMB_FALL_DETONATE_TILES};`,
       `const LETHAL_SWALLOW_SKINS = ${JSON.stringify(LETHAL_SWALLOW_SKINS)};`,
+      `const BLAST_PROOF_SKINS = ${JSON.stringify(BLAST_PROOF_SKINS)};`,
       `const WARP_COOLDOWN_MS = ${WARP_COOLDOWN_MS}, ROOM_TRANSITION_MS = ${ROOM_TRANSITION_MS};`,
       `const BARRIER_SLIDE_MS = ${BARRIER_SLIDE_MS};`,
       `const CARRY_MAGNET_KIND = ${JSON.stringify(CARRY_MAGNET_KIND)}, CARRY_TRAMPOLINE_KIND = ${JSON.stringify(CARRY_TRAMPOLINE_KIND)};`,
