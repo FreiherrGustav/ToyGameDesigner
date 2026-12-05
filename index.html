@@ -1720,8 +1720,8 @@
   // edge triggered the shift (cameraShiftSide: null/"right"/"left") and chasing that same anchor,
   // off the player's live position, every tick UNTIL frac actually reaches the anchor itself (within
   // CAMERA_DEADZONE_SETTLE_EPS) — only then does it drop back to null and the dead zone re-engage.
-  const CAMERA_DEADZONE_TRIGGER_FRAC = 0.85;
-  const CAMERA_DEADZONE_ANCHOR_FRAC = 0.40;
+  const CAMERA_DEADZONE_TRIGGER_FRAC = 0.75;
+  const CAMERA_DEADZONE_ANCHOR_FRAC = 0.30;
   const CAMERA_DEADZONE_SETTLE_EPS = 0.02;
   // How fast the camera closes the gap while actively chasing an anchor (same exponential-ease
   // shape v2.39 introduced, `1 - Math.exp(-rate*dt)`, just faster — "smoothly and quickly," not a
