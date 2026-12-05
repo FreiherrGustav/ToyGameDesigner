@@ -6322,6 +6322,34 @@ real presses with one-undo/one-player, and a Play fuzz comparing each small prim
 now records the cell of an event's subject so a filler's own chain cannot make the primary look fine). Fuzz result: 120/120 chain-passing
 primaries kept their chain and best mechanism path with fillers. `tests/surprise.test.js` canonical check whitelists `movingplatform` (gravity1).
 
+## ThingamaBox branding merged into the main file (brand preview version K)
+
+The accepted brand-preview work (`brand-preview/index.preview.html`, version K) is now part of `index.html`. It was merged with a three-way merge
+(base = `index.html` as it was when the preview was first copied, ours = current main, theirs = the preview), so every later change on main
+(lava/fire blast-proofing, the Follow camera's 75% / 30% dead zone, `clearAllSeen`, the Chaos Kit) was kept. Three conflicts were resolved by hand:
+the preview's brand CSS block and tagline were taken, main's `clearAllSeen` reset was kept. Still a single self-contained file: every image is
+embedded as a data URI (`BRAND_LOGO`, `BRAND_WORDMARK`, `BRAND_ICONS`, the favicon and apple-touch icon in `<head>`, the spark and eye-blink sprites in CSS);
+nothing is fetched (checked: the only request on load is the file itself). The page grew by about 1.2 MB, almost all of it the lossless 1332x657 logo
+(a 256-colour version is 130 KB but softens the antialiased edges; not done).
+
+**Branding choices (what "version K" is):**
+- **Name and logo.** The visible brand is **ThingamaBox**, shown as the pixel-art logo (rainbow wordmark over an open crate with a cupcake, slime, gem, bomb, coin and star). `APP_NAME` ("TinyGameMaker") and the `<title>`/meta tags are unchanged, so a rename of the text is still APP_NAME plus the head tags.
+- **Header mark.** `#homeLogo` is the wordmark image (206x48), swapped for the square icon (36/72/108 px) under 700 px wide; it still goes Home.
+- **Landing screen.** Left-justified, the logo above a two-line tagline: bold **"Make a game. Make a mess."** over "A tiny game maker where every piece does something." Buttons in the order Make a game, Surprise me, Play a game, Show me how.
+- **Logo animation (F's details inside K).** The logo drops in once with a squish, then small irregular idle details: the fuse spark, a coin glint and Spring Buddy's blink, drawn as overlay sprites cut from the logo (positions are percentages of the logo art). All off under `prefers-reduced-motion`.
+- **Gary's journey (J, started by K's drop-in).** After the logo settles and a 700 ms beat, Gary drops onto it and the landing backdrop plays real engine scenes in turn ("Gary's meadow", "Gary and the Drain", "The Lava Lamp", a dungeon with gravity flips and a bomb storm), then loops back to the logo drop. The scenes are built with the real engine (additive `window.__brand*` hooks and `loadScene`), not video. "Now playing" names the current scene; **Take it apart** opens the landing demo in the editor (a journey scene is not a gallery sample, so it opens the scene as it stands, and still asks first when the project has work).
+- **Sound toggle.** An opt-in "Sound off / on" pill on the landing screen plays the game's own sound effects with the journey; the landing is silent by default (`brandSoundOn`).
+- **Editor refinement (mirrored earlier, now the same in main):** Room Rules group, icon placement categories, line icons for controls, the friendlier terminology (Game pieces, Deadly stuff, Pick a look, Draw your hero, Run / In air / Landing), the copy pass, the win screen with pixel confetti, fanfare and Play again / Take it apart, and friendlier room names.
+- **Palette and type.** The app keeps its dark panels with the yellow accent (`#ffd166`) and adds teal (`#18c6c6`) button shadows and hover outlines from the logo; pixel art for pieces and the logo, line icons for controls. (The holding page at thingamabox.app uses its own navy/yellow/teal tokens; that is a separate file.) The brand display font was a placeholder (Lilita One, variant G only) and is **not** shipped.
+
+**Left in as dead options:** the code for logo variants A to J (`body[data-logo]` CSS, `setVariant`, `VARS`) is still in the file but only K is ever selected
+(`setVariant("k")`); the `?logo=` parameter and the corner variant toggle were removed. Deleting variants A to J is a safe later cleanup (about 60 CSS lines and the matching JS).
+`brand-preview/` stays in the repo as the record of the design exploration; its `index.preview.html` is no longer the place to make brand edits.
+
+**Placeholders still open:** `og:image` and `twitter:image` (`og-image.png` does not exist), `PRIVACY_URL`/`CONTACT_URL`, and the HTML `<title>` still says TinyGameMaker.
+
+**Tests:** `tests/landing.test.js` now accepts a journey scene as the "Now playing" name and checks reduced motion on the real first screen (two screenshots 2.5 s apart must match). `tests/blankboard.test.js` "Take it apart still confirms" fails the same way before and after the merge (it counts native `confirm()` calls, but the dialogs are in-app). Frame-identical samples (`gravdir.test.js` against the pre-merge build 91/91), landing 39, layout 35, stage1 36, tutorial2 108, telemetry 63.
+
 ## Git / commit conventions
 
 - One file changes almost every commit: `index.html`. Commit messages so

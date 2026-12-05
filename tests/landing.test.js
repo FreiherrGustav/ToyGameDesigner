@@ -68,9 +68,14 @@ const open = async (b, vp, hash, init) => {
     ({ ctx, page } = await open(browser, { width: 1280, height: 720 }, ""));
     const name = await page.evaluate(() => document.getElementById("landingNowName").textContent);
     await page.click("#landingTakeApartBtn");
+    // the branded landing journey shows its own scenes ("Gary's meadow"...), which are not gallery samples: then only check the landing closed
+    const isSample = await ev(page, `()=>!!SAMPLE_GAMES.find(g=>g.name==${JSON.stringify(name)})`);
+    if (!isSample) { ok(await ev(page, "()=>!document.body.classList.contains('landing')"), `Take it apart closes the landing on a journey scene (${name})`); await ctx.close(); }
+    else {
     const same = await ev(page, `()=>{ const boards=()=>JSON.stringify(rooms.map(r=>r.board)); const a=boards(); const hero=SAMPLE_GAMES.find(g=>g.name==${JSON.stringify(name)}); loadExampleGame(hero.builder,hero.name,{skipConfirm:true}); return !document.body.classList.contains('landing') && appMode==='build' && a===boards(); }`);
     ok(same, `Take it apart opens the displayed sample (${name}) in the editor`);
     await ctx.close();
+    }
   }
 
   // 3. returning visitor + Home round trip, byte for byte; landing is inert
@@ -110,11 +115,11 @@ const open = async (b, vp, hash, init) => {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, reducedMotion: "reduce" });
     const page = await ctx.newPage(); page.on("dialog", d => d.accept());
     await page.goto("file://" + tmp); await page.waitForFunction(() => window.__ev);
-    await ev(page, "()=>{ endLanding(true); LANDING_HEROES.length=0; LANDING_HEROES.push('crossing-guard'); showLanding(); }");
-    await page.waitForTimeout(800);
-    const a = await ev(page, "()=>JSON.stringify(actors.map(x=>[x.x,x.y]))");
+    // the branded landing runs its own journey scenes, so check the real first screen: two screenshots 2.5 s apart must be identical
     await page.waitForTimeout(1500);
-    const b = await ev(page, "()=>JSON.stringify(actors.map(x=>[x.x,x.y]))");
+    const a = (await page.screenshot()).toString("base64");
+    await page.waitForTimeout(2500);
+    const b = (await page.screenshot()).toString("base64");
     ok(a === b, "prefers-reduced-motion: backdrop frozen");
     await ctx.close();
   }
