@@ -1871,6 +1871,14 @@
   // gentle idle correction) — about 90% of the way there within a quarter of a second. Irrelevant
   // inside the dead zone: cameraX is simply never touched there, not eased toward itself.
   const CAMERA_DEADZONE_SHIFT_RATE = 16;
+  // Reversal hysteresis. After a shift one way, a shift back the other way needs MORE than the normal trigger:
+  // the hero must get within CAMERA_REVERSE_TRIGGER_FRAC of the opposite screen edge (12%, instead of 25%), and stay
+  // there for CAMERA_REVERSE_DWELL_S, so a hero standing near the edge of the dead zone (or wobbling on a belt, a
+  // platform or a bounce) can't make the view swing back and forth. Within CAMERA_REVERSE_EXTREME_FRAC of the edge
+  // (nearly off screen) the dwell is skipped. Going on in the SAME direction keeps the normal 75% / 25% triggers.
+  const CAMERA_REVERSE_TRIGGER_FRAC = 0.12;
+  const CAMERA_REVERSE_DWELL_S = 0.22;
+  const CAMERA_REVERSE_EXTREME_FRAC = 0.03;
   // Peek ("look ahead"): hold Shift in a Follow-camera room and the VIEW slides up to PEEK_TILES toward
   // the way the hero is facing (or the held Left/Right), then eases back on release. It is a view offset
   // on top of cameraX, never written into cameraX, so the dead-zone camera and everything that reads
@@ -2197,6 +2205,7 @@
   // just a per-frame threshold check. Reset alongside cameraX/cameraFollowSnapNeeded in
   // activateRoom() — a fresh room always starts with no shift in progress.
   let cameraShiftSide = null;
+  let cameraLastShift = null, cameraReverseT = 0; // which way the last real shift went; seconds spent past a reversal trigger
   let peekPx = 0; // current peek offset in px (signed), eased toward the held-Shift target; see updatePeek
   // v2.9: one independent boolean per channel color, toggled permanently by a same-colored
   // switch — the direct generalization of the old single gravity-flip boolean. Global across
@@ -2326,6 +2335,7 @@
     cameraX = 0;
     cameraFollowSnapNeeded = true;
     cameraShiftSide = null;
+    cameraLastShift = null; cameraReverseT = 0;
     peekPx = 0;
   }
 
@@ -10100,6 +10110,7 @@
           cameraX = Math.max(0, Math.min(maxCameraX, playerCx - viewportW / 2));
           cameraFollowSnapNeeded = false;
           cameraShiftSide = null;
+          cameraLastShift = null; cameraReverseT = 0;
         } else if (landingActive) {
           // the title-screen backdrop keeps the player centered, always
           const target = Math.max(0, Math.min(maxCameraX, playerCx - viewportW / 2));
@@ -10107,8 +10118,21 @@
         } else {
           const frac = (playerCx - cameraX) / viewportW;
           if (cameraShiftSide == null) {
-            if (frac > CAMERA_DEADZONE_TRIGGER_FRAC) cameraShiftSide = "right";
-            else if (frac < 1 - CAMERA_DEADZONE_TRIGGER_FRAC) cameraShiftSide = "left";
+            // A shift back the way the last one came from is a reversal: it needs the hero much closer to the
+            // far edge (CAMERA_REVERSE_TRIGGER_FRAC) for CAMERA_REVERSE_DWELL_S. Going on the same way uses the
+            // normal triggers. A side whose camera is already at the room's end needs no shift at all.
+            const rightTrig = cameraLastShift === "left" ? 1 - CAMERA_REVERSE_TRIGGER_FRAC : CAMERA_DEADZONE_TRIGGER_FRAC;
+            const leftTrig = cameraLastShift === "right" ? CAMERA_REVERSE_TRIGGER_FRAC : 1 - CAMERA_DEADZONE_TRIGGER_FRAC;
+            let cand = null;
+            if (frac > rightTrig && cameraX < maxCameraX - 0.5) cand = "right";
+            else if (frac < leftTrig && cameraX > 0.5) cand = "left";
+            if (cand == null) cameraReverseT = 0;
+            else if (cameraLastShift == null || cand === cameraLastShift) { cameraShiftSide = cand; cameraLastShift = cand; cameraReverseT = 0; }
+            else {
+              cameraReverseT += dt;
+              const extreme = frac < CAMERA_REVERSE_EXTREME_FRAC || frac > 1 - CAMERA_REVERSE_EXTREME_FRAC;
+              if (cameraReverseT >= CAMERA_REVERSE_DWELL_S || extreme) { cameraShiftSide = cand; cameraLastShift = cand; cameraReverseT = 0; }
+            }
           }
           if (cameraShiftSide === "right") {
             const target = Math.max(0, Math.min(maxCameraX, playerCx - CAMERA_DEADZONE_ANCHOR_FRAC * viewportW));
@@ -17394,6 +17418,7 @@
       `const CAMERA_DEADZONE_TRIGGER_FRAC = ${CAMERA_DEADZONE_TRIGGER_FRAC}, CAMERA_DEADZONE_ANCHOR_FRAC = ${CAMERA_DEADZONE_ANCHOR_FRAC};`,
       `const CAMERA_DEADZONE_SETTLE_EPS = ${CAMERA_DEADZONE_SETTLE_EPS};`,
       `const CAMERA_DEADZONE_SHIFT_RATE = ${CAMERA_DEADZONE_SHIFT_RATE};`,
+      `const CAMERA_REVERSE_TRIGGER_FRAC = ${CAMERA_REVERSE_TRIGGER_FRAC}, CAMERA_REVERSE_DWELL_S = ${CAMERA_REVERSE_DWELL_S}, CAMERA_REVERSE_EXTREME_FRAC = ${CAMERA_REVERSE_EXTREME_FRAC};`,
       `const PEEK_TILES = ${PEEK_TILES}, PEEK_RATE = ${PEEK_RATE};`,
       `const SOUND_PATCHES = ${JSON.stringify(SOUND_PATCHES)};`,
       `const CHIP_CPU = ${CHIP_CPU};`,
@@ -17626,6 +17651,7 @@
   let cameraX = 0;
   let cameraFollowSnapNeeded = true;
   let cameraShiftSide = null;
+  let cameraLastShift = null, cameraReverseT = 0; // which way the last real shift went; seconds spent past a reversal trigger
   let peekPx = 0;
   const liftState = new WeakMap(); const effectTintMasks = new WeakMap(); let digProgress = {}, bombArmed = {}, tileAnimState = {}, animState = {}, fxGhosts = []; let fxPuffs = [], bigHitTimes = [], lastPuffAt = -1e9, shakeAt = -1e9;
   let actorContactCooldown = {}, dragContactCooldown = {};
