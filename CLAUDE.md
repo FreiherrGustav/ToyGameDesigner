@@ -6366,6 +6366,10 @@ nothing is fetched (checked: the only request on load is the file itself). The p
 
 **Not done:** the level was not played by a person; the clear-the-enemies win across the whole room (including the two floor enemies under the ledges, which wander out) was not run end to end; no bombs or lava; the Peek key still works but is not needed to see either fortress. Hero walking back west from the right platform is not guaranteed a framed Ledges (it is not meant to be shot at from there).
 
+## Rampart 2c: the original Rampart 2 without its opening section (examples/rampart-2c.json)
+
+`node tests/rampart2c.gen.js` builds it from the user's original level (`surprise-sources/Rampart_2.json`). Same level, lava floor, tunnel pit, bomb spawners and cannons; columns 3-14 (the long opening block and tall wall) are cut and everything east moves 12 columns left (all board layers, actors, spawner-content keys), so the first fortress is on screen in the starting frame (hero at column 2, the four NE cannons beside it). Fortresses 2 and 3 and their route are as in the original, 12 columns closer. `node tests/rampart2.sim.js examples/rampart-2c.json`: every cannon still lands in a fortress or the lava/trench (landings x 9.7 to 50.9, 2 to 5 kills per crate, 45 enemies). Not re-checked: that each later fortress is framed from its firing spot (the camera is Follow; Shift peeks), cannon positions were not moved, and nobody played it through.
+
 ## Git / commit conventions
 
 - One file changes almost every commit: `index.html`. Commit messages so
