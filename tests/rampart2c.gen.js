@@ -27,5 +27,18 @@ r.startPos = { x: 2 * T, y: 4 * T };
 const pl = r.actors.find(a => a.isPlayer); pl.x = pl.spawnX = 2 * T + 5; pl.y = pl.spawnY = 4 * T;
 const sc = {}; Object.keys(P.spawnerContents || {}).forEach(k => { const m = /^(\d+):(\d+),(\d+)$/.exec(k); const nx = mapCol(+m[2]); if (nx != null) sc[m[1] + ":" + nx + "," + m[3]] = P.spawnerContents[k]; });
 P.spawnerContents = sc;
+// Second change: insert INS plain columns at x=INS_AT so fortress 3 and the cannons that shoot at it sit at the right end of the room, where the Follow camera clamps and frames them.
+const INS_AT = +(process.env.INS_AT || 35), INS = +(process.env.INS || 12);
+for (const k of ["board", "backgroundBoard", "colorBoard", "groundSkinBoard", "groundSkinRotationBoard"]) {
+  r[k] = r[k].map((row, y) => { const n = row.slice(0, INS_AT); const tmpl = row[INS_AT - 1 + 6];
+    for (let i = 0; i < INS; i++) {
+      let v = row[INS_AT + 2]; if (k === "board" || k === "groundSkinBoard") { v = null; if (y === 15) v = row[41]; if (y === 16) v = row[40]; if (y === 17) v = row[40]; if (k === "groundSkinBoard") v = row[y === 15 ? 41 : y >= 16 ? 40 : INS_AT + 2] || null; }
+      if (k === "backgroundBoard") v = row[INS_AT + 2]; if (k === "colorBoard") v = null; if (k === "groundSkinRotationBoard") v = 0;
+      n.push(v); }
+    return n.concat(row.slice(INS_AT, 72 - INS)); });
+}
+r.actors.forEach(a => { const cx = Math.floor((a.x + 11) / T); if (!a.isPlayer && cx >= INS_AT) { a.x += INS * T; a.spawnX += INS * T; } });
+const sc2 = {}; Object.keys(P.spawnerContents).forEach(k => { const m = /^(\d+):(\d+),(\d+)$/.exec(k); const nx = +m[2] >= INS_AT ? +m[2] + INS : +m[2]; sc2[m[1] + ":" + nx + "," + m[3]] = P.spawnerContents[k]; });
+P.spawnerContents = sc2;
 fs.writeFileSync(out, JSON.stringify(file));
 console.log("wrote", out);

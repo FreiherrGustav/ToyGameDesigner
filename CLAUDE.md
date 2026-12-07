@@ -6370,6 +6370,8 @@ nothing is fetched (checked: the only request on load is the file itself). The p
 
 `node tests/rampart2c.gen.js` builds it from the user's original level (`surprise-sources/Rampart_2.json`). Same level, lava floor, tunnel pit, bomb spawners and cannons; columns 3-14 (the long opening block and tall wall) are cut and everything east moves 12 columns left (all board layers, actors, spawner-content keys), so the first fortress is on screen in the starting frame (hero at column 2, the four NE cannons beside it). Fortresses 2 and 3 and their route are as in the original, 12 columns closer. `node tests/rampart2.sim.js examples/rampart-2c.json`: every cannon still lands in a fortress or the lava/trench (landings x 9.7 to 50.9, 2 to 5 kills per crate, 45 enemies). Not re-checked: that each later fortress is framed from its firing spot (the camera is Follow; Shift peeks), cannon positions were not moved, and nobody played it through.
 
+**Framing update (2c):** `rampart2c.gen.js` also inserts 12 plain columns at x=35 (override `INS_AT`/`INS`), so fortress 3 (now columns 56-70) and the cannons that fire at it (50,6 / 55,4 / 48,14, landings 55.7-62.9, 2-4 kills) sit at the right end, where the Follow camera clamps to columns 48-71. Fortress 2 (tower, columns 29-32) is framed (18.5-42.5) when the hero walks right to the NW cannons at 34-36. `tests/rampart2c.cam2.js` walks the hero along the floor and prints the frame; some of its trials fall into gaps (hero ends elsewhere), so treat it as a spot check. Not played through by a person.
+
 ## Git / commit conventions
 
 - One file changes almost every commit: `index.html`. Commit messages so
