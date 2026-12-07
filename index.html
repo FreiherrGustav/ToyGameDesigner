@@ -2059,6 +2059,7 @@
   const POWERUP_DEF_IDS = ["colHeart", "colKey", "colStar"];
   const MAX_SPARE_HEARTS = 3;      // spare hearts on top of the always-full base heart (4 shown max)
   const HIT_INVULN_MS = 1200;      // flicker window after a spare heart takes a hit
+  const RESPAWN_GRACE_MS = 2500;   // after a death reset in a keep-progress room: nothing can catch the player for this long (lava still can)
   const STAR_DURATION_MS = 6000;   // ghost mode length
   const STAR_WARNING_MS = 1500;    // last stretch flickers faster
   const KEY_TINT_FROM = ["#f9d941", "#fcef78", "#efb027"]; // KEY_ART's three yellows: body, highlight, shadow
@@ -2454,6 +2455,10 @@
       keys: structuredClone(keyChannelsUnlocked), locked: structuredClone(lockedDoorsOpen)
     };
   }
+  // True when the room holds any "stays gone" enemy: such a room keeps its progress across a death (see respawnAtCheckpoint).
+  function roomKeepsProgress(room) {
+    return (room.actors || []).some(a => { const d = actorDefs[a.defId]; return d && d.staysGone && isSteeringCharacter(d.temperament); });
+  }
   function respawnAtCheckpoint() {
     const cp = checkpoint;
     const player = actors.find(a => a.isPlayer);
@@ -2461,14 +2466,25 @@
     const pristine = pristineRoomList().find(r => r.id === cp.roomId);
     const idx = rooms.findIndex(r => r.id === cp.roomId);
     if (!pristine || idx < 0) return false;
-    const fresh = structuredClone(pristine);
-    fresh.actors = fresh.actors.filter(a => !a.isPlayer);
+    // A room with "stays gone" enemies keeps what the player has done to it: enemies that are dead stay dead and
+    // broken tiles stay broken (the room is cloned from its LIVE state, not its pristine one). Everything still alive
+    // goes back to its own start, spawned content is purged, and the player gets a short grace window.
+    const keepProgress = roomKeepsProgress(pristine);
+    let fresh;
+    if (keepProgress) {
+      snapshotCurrentRoomState();
+      fresh = structuredClone(rooms[idx]);
+      fresh.actors = fresh.actors.filter(a => !a.isPlayer && !a.destroyed && !a.detonating);
+    } else {
+      fresh = structuredClone(pristine);
+      fresh.actors = fresh.actors.filter(a => !a.isPlayer);
+    }
     purgeSpawnedActors(fresh.actors);
     resetActorsToSpawn(fresh.actors, fresh.startPos);
     player.carrying = null; grabKeyDownAt = null;
     player.x = cp.x; player.y = cp.y;
     resetActorsToSpawn([player], { x: cp.x, y: cp.y });
-    player.hazardCooldown = 0; player.invulnT = 0; player.flashTimer = 0; player.bouncyCooldown = 0; player.cannonCooldown = 0;
+    player.hazardCooldown = 0; player.invulnT = keepProgress ? RESPAWN_GRACE_MS : 0; player.flashTimer = 0; player.bouncyCooldown = 0; player.cannonCooldown = 0;
     player.digLock = false; player.embedFrames = 0; player.grounded = false; player.stickyClingT = 0;
     player.doorCooldown = ROOM_TRANSITION_MS + 500; // standing on the door we came in by must not whisk us back out
     fresh.actors.push(player);
@@ -17402,7 +17418,7 @@
       chipClamp, chipFreq, chipPeriodF, makeChipSynth, chipJoinChunks, chipFinishSamples,
       chipDesignLength, chipAt, renderChipDesign, getChipBuffer, playChip,
       bounceOffTrampolineObjects, carryableGeometryDirection, isCarryableTileGeometry,
-      tryGrabNearestCarryable, convertGrabbedTileToActor, convertBombTilesToActors, cellOccupiedByStandable, recoverStrayActor, keepPlayerOnBoard, setCheckpoint, respawnAtCheckpoint, resetActorsToSpawn, purgeSpawnedActors, placeCarryableActor, attachCarryable,
+      tryGrabNearestCarryable, convertGrabbedTileToActor, convertBombTilesToActors, cellOccupiedByStandable, recoverStrayActor, keepPlayerOnBoard, setCheckpoint, respawnAtCheckpoint, roomKeepsProgress, snapshotCurrentRoomState, resetActorsToSpawn, purgeSpawnedActors, placeCarryableActor, attachCarryable,
       dropCarriedObject, throwCarriedObject, detonateCarriedBombAt, pauseBombFuseIfTicking, startOrResumeBombFuse,
       removeActorById, removeActorObject, log, addScore, roomCellKey, gameplayKey, frame, handleFatalError
     ];
@@ -17523,7 +17539,7 @@
       `const MASS_LIGHT = ${MASS_LIGHT}, MASS_MEDIUM = ${MASS_MEDIUM}, MASS_HEAVY = ${MASS_HEAVY}, MASS_ANCHORED = ${MASS_ANCHORED}, COLLISION_SLIVER_PX = ${COLLISION_SLIVER_PX}, CANNON_CORNER_SLACK_PX = ${CANNON_CORNER_SLACK_PX}, MASS_RESTITUTION = ${MASS_RESTITUTION}, MASS_MIN_SEPARATION = ${MASS_MIN_SEPARATION}, MASS_MAX_SPEED = ${MASS_MAX_SPEED}, HIT_THUD_FULL_SPEED = ${HIT_THUD_FULL_SPEED}, MASS_TRANSFER_MIN_SPEED = ${MASS_TRANSFER_MIN_SPEED}, MASS_LAND_THUD_MIN_SPEED = ${MASS_LAND_THUD_MIN_SPEED};`,
       `const ACTOR_CONTACT_COOLDOWN_MS = ${ACTOR_CONTACT_COOLDOWN_MS};`,
       `const DEFAULT_LIVES = ${DEFAULT_LIVES};`,
-      `const POWERUP_DEF_IDS = ${JSON.stringify(POWERUP_DEF_IDS)}, MAX_SPARE_HEARTS = ${MAX_SPARE_HEARTS}, HIT_INVULN_MS = ${HIT_INVULN_MS}, STAR_DURATION_MS = ${STAR_DURATION_MS}, STAR_WARNING_MS = ${STAR_WARNING_MS}, KEY_TINT_FROM = ${JSON.stringify(KEY_TINT_FROM)};`,
+      `const POWERUP_DEF_IDS = ${JSON.stringify(POWERUP_DEF_IDS)}, MAX_SPARE_HEARTS = ${MAX_SPARE_HEARTS}, HIT_INVULN_MS = ${HIT_INVULN_MS}, RESPAWN_GRACE_MS = ${RESPAWN_GRACE_MS}, STAR_DURATION_MS = ${STAR_DURATION_MS}, STAR_WARNING_MS = ${STAR_WARNING_MS}, KEY_TINT_FROM = ${JSON.stringify(KEY_TINT_FROM)};`,
       `const END_ACTIONS_DELAY_MS = ${END_ACTIONS_DELAY_MS}, CONFETTI_COLORS = ${JSON.stringify(CONFETTI_COLORS)};`,
       `const READY_DURATION_MS = ${READY_DURATION_MS}, CLOUD_DRIFT_PX_S = ${CLOUD_DRIFT_PX_S}, SKY_CLIP_IDS = ${JSON.stringify(SKY_CLIP_IDS)};`,
       `const IDLE_BREATH_STEPS = ${JSON.stringify(IDLE_BREATH_STEPS)}, IDLE_BREATH_MS = ${IDLE_BREATH_MS}, IDLE_STRETCH_ROW = ${IDLE_STRETCH_ROW};`,
