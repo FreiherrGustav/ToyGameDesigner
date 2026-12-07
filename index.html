@@ -1871,6 +1871,11 @@
   // gentle idle correction) — about 90% of the way there within a quarter of a second. Irrelevant
   // inside the dead zone: cameraX is simply never touched there, not eased toward itself.
   const CAMERA_DEADZONE_SHIFT_RATE = 16;
+  // Peek ("look ahead"): hold Shift in a Follow-camera room and the VIEW slides up to PEEK_TILES toward
+  // the way the hero is facing (or the held Left/Right), then eases back on release. It is a view offset
+  // on top of cameraX, never written into cameraX, so the dead-zone camera and everything that reads
+  // cameraX (the Runner fail line) is untouched; the hero stays fully playable while peeking.
+  const PEEK_TILES = 11, PEEK_RATE = 9;
   const BOUNCE_RESTITUTION = 0.82;
   const BOUNCE_REST_SPEED = 130; // a floor impact slower than this just lands instead of bouncing
   // A plain bouncy WALL (solid+bouncy hit on the x-axis) used to just reflect whatever horizontal
@@ -2192,6 +2197,7 @@
   // just a per-frame threshold check. Reset alongside cameraX/cameraFollowSnapNeeded in
   // activateRoom() — a fresh room always starts with no shift in progress.
   let cameraShiftSide = null;
+  let peekPx = 0; // current peek offset in px (signed), eased toward the held-Shift target; see updatePeek
   // v2.9: one independent boolean per channel color, toggled permanently by a same-colored
   // switch — the direct generalization of the old single gravity-flip boolean. Global across
   // rooms, same as gravity/wrap above, for the same reason.
@@ -2320,6 +2326,7 @@
     cameraX = 0;
     cameraFollowSnapNeeded = true;
     cameraShiftSide = null;
+    peekPx = 0;
   }
 
   // Resets the whole multi-room game back to a single fresh room — used at startup and by the
@@ -9266,6 +9273,7 @@
     keys[e.key] = true;
   });
   window.addEventListener("keyup", (e) => { keys[e.key] = false; });
+  window.addEventListener("blur", () => { keys["Shift"] = false; }); // a Shift held while the window loses focus must not stay "peeking"
 
   // ============== Grab / carry / drop / throw (v2.21) ==============
   // The first player-invoked verb in the whole project — everything else in the reaction table so
@@ -10117,6 +10125,32 @@
     } else {
       cameraX = 0;
     }
+    updatePeek(dt);
+  }
+  // Which way a peek looks: the held Left/Right if there is one, else the way the hero is facing
+  // (on a side-wall gravity room facing runs up and down the screen, so it looks right).
+  function peekDirection(player) {
+    const left = keys["ArrowLeft"] || keys["a"] || keys["A"], right = keys["ArrowRight"] || keys["d"] || keys["D"];
+    if (left && !right) return -1;
+    if (right && !left) return 1;
+    if (gravityOn() && gravAxis() === "x") return 1;
+    return player && player.facingDir < 0 ? -1 : 1;
+  }
+  // Called from updateCamera every tick: eases peekPx toward +-PEEK_TILES while Shift is held in a Follow
+  // room that is wider than the screen, and back to 0 otherwise. Play only (updateCamera is Play-only).
+  function updatePeek(dt) {
+    const player = actors.find(a => a.isPlayer);
+    const maxCameraX = Math.max(0, roomCols() * TILE - COLS * TILE);
+    let target = 0;
+    if (cameraMode === "follow" && maxCameraX > 0 && keys["Shift"] && player && !landingActive) target = peekDirection(player) * PEEK_TILES * TILE;
+    if (reducedMotion()) peekPx = target;
+    else peekPx += (target - peekPx) * (1 - Math.exp(-PEEK_RATE * dt));
+    if (Math.abs(peekPx) < 0.25 && target === 0) peekPx = 0;
+  }
+  // The camera position the VIEW uses: cameraX plus the peek, clamped to the room.
+  function viewCameraX() {
+    const maxCameraX = Math.max(0, roomCols() * TILE - COLS * TILE);
+    return Math.max(0, Math.min(maxCameraX, cameraX + peekPx));
   }
   // Falling behind a Runner room's own advancing camera is this mode's fail state — reuses the
   // exact same lethal-hazard reaction a hazard tile already triggers (see triggerLethalHazard);
@@ -10148,7 +10182,7 @@
         // far off-screen — so a kid arrived to find a big pile of spawned characters waiting that
         // they never saw being made. Off-screen the clock simply pauses (nothing is lost; it resumes
         // when the spawner comes back into view). Fixed rooms are always fully on-screen.
-        const viewLeft = appMode === "build" ? editorPanCol * TILE : cameraX;
+        const viewLeft = appMode === "build" ? editorPanCol * TILE : viewCameraX();
         if ((x + 1) * TILE < viewLeft - SPAWNER_VIEW_MARGIN_PX || x * TILE > viewLeft + COLS * TILE + SPAWNER_VIEW_MARGIN_PX) {
           state.windUp = false;
           continue;
@@ -13501,7 +13535,7 @@
 
     // v2.17: Build mode always shows the manual editor pan (0 for a Fixed room — see
     // selectCameraMode); Play shows wherever the room's own camera mode has put cameraX.
-    const viewOffsetPx = appMode === "build" ? editorPanCol * TILE : cameraX;
+    const viewOffsetPx = appMode === "build" ? editorPanCol * TILE : viewCameraX();
 
     if (roomTransition) {
       // A true cross-fade: the swap already happened instantly (see beginRoomTransition), so
@@ -13578,7 +13612,7 @@
       const v = board[y][x];
       if (v && isCarryableTileGeometry(v.split(":")[0])) { carry = true; break; }
     }
-    keyHintCacheText = "← ↑ ↓ → or WASD move" + (gravityOn() ? " · Space jump" : "") + (carry ? " · E grab" : "") + " · P pause";
+    keyHintCacheText = "← ↑ ↓ → or WASD move" + (gravityOn() ? " · Space jump" : "") + (carry ? " · E grab" : "") + (cameraMode === "follow" && roomCols() > COLS ? " · Shift look ahead" : "") + " · P pause";
     return keyHintCacheText;
   }
   // v2.51: in the editor the hint is a DOM element (#keyHint, fixed font size, in the message line under the board);
@@ -17319,7 +17353,7 @@
       cannonFamilyFor, isAnyCannonGeometry, isBombGeometry, isCarryBombKind, recoloredArt, isForceSusceptible, isSteeringCharacter, npcIsLethal, npcStaysGone, logBuildKill, triggerNpcCatch, reducedMotion, tryCrushNpc, squashNpc, tryImpactDetonate, tryStoneCrushCrate, npcJustWalking, bigHitFx, shakeOffset, renderPuffs,
       moverDefOf, moverDirOf, moverSpeedOf, moverIsVertical, moverExtentPx, moverSetDims, moverPlaceAt, moverCovers, moverTouches, moverFloatsUnder, roomHasFloatingMovers, tickMovers, drawMover,
       gameNow, gameSetTimeout, gameClearTimeout, advanceGameClock, clearGameTimers, setGamePaused, togglePause, drawPausedOverlay,
-      gravityOn, gravSign, gravAxis, rightSign, viewK, viewKFor, worldVecFromScreen, screenVecFromWorld, syncViewTables, platformWorldAxis, turnArtBack, applyViewTransform, renderWorld, drawGameplayTileInner, drawEffectTint, updateGravIndicator, gravButtonOptAt, gravRandomDir, applyGravButtonOption, drawGravOptBadge, flipArtRows, mirrorArtH, rotateArt90CW, rotateArt90CCW, applyWorldWrap, colsForCameraMode, roomCols, updateCamera, checkRunnerFailState,
+      gravityOn, gravSign, gravAxis, rightSign, viewK, viewKFor, worldVecFromScreen, screenVecFromWorld, syncViewTables, platformWorldAxis, turnArtBack, applyViewTransform, renderWorld, drawGameplayTileInner, drawEffectTint, updateGravIndicator, gravButtonOptAt, gravRandomDir, applyGravButtonOption, drawGravOptBadge, flipArtRows, mirrorArtH, rotateArt90CW, rotateArt90CCW, applyWorldWrap, colsForCameraMode, roomCols, updateCamera, peekDirection, updatePeek, viewCameraX, checkRunnerFailState,
       overlappedCells, cellsUnderneath, isHopperDef, hopSteerDir, hopUpdate, hopBounceSteer, hopScale, goalFlagArts, drawGoalFlag, drawCannonSmoke, drawMagnetField, beginTrampolineIdle, tileSquashAt, tileSquashHit, tileSquashUnder, frictionMultiplierFor, applyAxisFriction, windAt, windRunLength, windAccelFor,
       checkWhooshSurface, fanAccelFor, radialForceAccelFor, magnetActiveAt, magnetHoldsActor, isStuckToSticky, isOnStickyGround,
       resolveAxis, capBounceSpeed, applyBouncyWallKick, actorBlockedByTiles, actorBlockedByOtherPushables, shovePushables, triggerImpact, impactWobbleValue, gameplayTileAt,
@@ -17358,6 +17392,7 @@
       `const CAMERA_DEADZONE_TRIGGER_FRAC = ${CAMERA_DEADZONE_TRIGGER_FRAC}, CAMERA_DEADZONE_ANCHOR_FRAC = ${CAMERA_DEADZONE_ANCHOR_FRAC};`,
       `const CAMERA_DEADZONE_SETTLE_EPS = ${CAMERA_DEADZONE_SETTLE_EPS};`,
       `const CAMERA_DEADZONE_SHIFT_RATE = ${CAMERA_DEADZONE_SHIFT_RATE};`,
+      `const PEEK_TILES = ${PEEK_TILES}, PEEK_RATE = ${PEEK_RATE};`,
       `const SOUND_PATCHES = ${JSON.stringify(SOUND_PATCHES)};`,
       `const CHIP_CPU = ${CHIP_CPU};`,
       `const CHIP_DUTY = ${JSON.stringify(CHIP_DUTY)};`,
@@ -17589,6 +17624,7 @@
   let cameraX = 0;
   let cameraFollowSnapNeeded = true;
   let cameraShiftSide = null;
+  let peekPx = 0;
   const liftState = new WeakMap(); const effectTintMasks = new WeakMap(); let digProgress = {}, bombArmed = {}, tileAnimState = {}, animState = {}, fxGhosts = []; let fxPuffs = [], bigHitTimes = [], lastPuffAt = -1e9, shakeAt = -1e9;
   let actorContactCooldown = {}, dragContactCooldown = {};
   let roomTransition = null;
@@ -17681,6 +17717,7 @@
     keys[e.key] = true;
   });
   window.addEventListener("keyup", (e) => { keys[e.key] = false; });
+  window.addEventListener("blur", () => { keys["Shift"] = false; });
 
   // v2.21: grab/carry/drop/throw's own key handling, hand-duplicated here the same way the
   // movement keys{} listeners above are — see the live builder's matching block for why.
