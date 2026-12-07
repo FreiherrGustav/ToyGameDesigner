@@ -6372,6 +6372,10 @@ nothing is fetched (checked: the only request on load is the file itself). The p
 
 **Framing update (2c):** `rampart2c.gen.js` also inserts 12 plain columns at x=35 (override `INS_AT`/`INS`), so fortress 3 (now columns 56-70) and the cannons that fire at it (50,6 / 55,4 / 48,14, landings 55.7-62.9, 2-4 kills) sit at the right end, where the Follow camera clamps to columns 48-71. Fortress 2 (tower, columns 29-32) is framed (18.5-42.5) when the hero walks right to the NW cannons at 34-36. `tests/rampart2c.cam2.js` walks the hero along the floor and prints the frame; some of its trials fall into gaps (hero ends elsewhere), so treat it as a spot check. Not played through by a person.
 
+## A bomb going off inside a cannon no longer erases the cannon
+
+Reported on a user's Rampart project: a bomb thrown into the cannon at column 9 destroyed it. Cause: `detonateBombAt` always clears the bomb's own cell, and a bomb loaded in a cannon sits in the cannon's cell (also when a neighbouring blast sets it off), so the cannon tile was erased. Reproduced with `node tests/p27.bombcannon.js <project> <cx> <cy>` (loaded bomb detonates: cell cleared; bomb beside the cannon: cell kept). Now the bomb's own cell is left alone when it holds a cannon (`isAnyCannonGeometry`); other tiles in the bomb's own cell (goal, plates, doors...) still clear, unchanged. Why the user's bomb went off inside the cannon is not known (not reproduced with thrown unlit or lit bombs: those fired out before the fuse ran out). `tests/chain.test.js` times out at line 144 with and without this change (not investigated); bombs 100%, cannonlanding 8/8 pass.
+
 ## Git / commit conventions
 
 - One file changes almost every commit: `index.html`. Commit messages so

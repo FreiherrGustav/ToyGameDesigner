@@ -8601,6 +8601,8 @@
       // while sitting in a lava/fire cell) never erases them.
       if (BLAST_PROOF_SKINS.includes((isHot ? groundSkinBoard : room.groundSkinBoard)[y][x])) return;
       const isBombItself = x === gx && y === gy;
+      // A bomb that goes off while loaded in a cannon sits in the cannon's own cell: the blast must not erase the cannon.
+      if (isBombItself && isAnyCannonGeometry(tile.geometry)) return;
       // Object-to-object interaction matrix: "a bomb's blast should detonate any other bomb
       // caught in its radius" — the single most universally-expected "bomb" behavior in any game
       // that has them. A neighboring bomb TILE chain-detonates via a plain recursive call rather
