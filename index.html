@@ -1921,6 +1921,7 @@
   // without the normal movement cap clamping the horizontal component back down mid-flight —
   // see stepActor()'s recentlyLaunched exemption.
   const CANNON_COOLDOWN_MS = 800;
+  const CANNON_ESCAPE_NOLOAD_MS = 500;
   // A cannon LOADS whatever hits it (the actor is pulled into the barrel, hidden and frozen) and fires
   // it this long later from the muzzle at the fixed CANNON_LAUNCH_SPEED/45-degree direction, so every shot
   // from a given cannon follows the same arc no matter how it was hit.
@@ -8548,11 +8549,12 @@
   // has no cell, doesn't), a quick muzzle-flash plays right at the cannon's mouth instead of on
   // the actor being launched — a flash needs to stay put, not fly off with whatever it just fired.
   function triggerCannon(actor, geometry, cx, cy, anchorX, anchorY) {
-    if (actor.cannonCooldown > 0 || actor.cannonLoad) return;
+    if (actor.cannonCooldown > 0 || actor.cannonLoad || actor.cannonNoLoadT > 0) return;
+    const preX = actor.x, preY = actor.y;
     if (anchorX == null) { anchorX = cx * TILE + TILE / 2; anchorY = cy * TILE + TILE / 2; }
     // Loaded: pulled into the barrel at the cannon's own centre, frozen and hidden until it fires
     // (stepActor -> tickCannonLoad). Where/how the actor hit the cannon no longer matters.
-    actor.cannonLoad = { geometry, t: CANNON_LOAD_MS, cx, cy, ax: anchorX, ay: anchorY };
+    actor.cannonLoad = { geometry, t: CANNON_LOAD_MS, cx, cy, ax: anchorX, ay: anchorY, fx: preX, fy: preY, taps: 0 };
     actor.cannonCooldown = CANNON_COOLDOWN_MS;
     const cDef = actorDefs[actor.defId];
     if (cDef && isCarryBombKind(cDef.temperament)) { // a bomb in a cannon: fuse resets and waits until it lands
@@ -8565,6 +8567,27 @@
     sounds.thud(0.6);
     if (cx != null && cy != null) tileAnimState[cx + "," + cy] = { recipe: "boopPulse", t: gameNow(), geometry, modifier: "none" };
     log("Loaded!");
+  }
+  // Secret escape: three fresh taps of the key that points AGAINST the cannon's shot, while loaded, hop the hero back out.
+  // The hold time is unchanged (CANNON_LOAD_MS); a held key (repeat) never counts; a new field (not cannonCooldown) blocks reloading.
+  function cannonEscapeTap(actor, key) {
+    const L = actor && actor.cannonLoad; if (!L || !actor.isPlayer || L.fx == null) return;
+    const dir = CANNON_DIRECTIONS[L.geometry]; if (!dir) return;
+    const isL = key === "ArrowLeft" || key === "a" || key === "A", isR = key === "ArrowRight" || key === "d" || key === "D";
+    if (!isL && !isR) return;
+    const backSign = dir.x > 0 ? -1 : 1; // screen sign of "backward"
+    const leftScreen = -(gravAxis() === "x" ? 1 : rightSign());
+    if ((isL ? leftScreen : -leftScreen) !== backSign) { L.taps = 0; return; }
+    L.taps = (L.taps || 0) + 1;
+    if (L.cx != null) tileAnimState[L.cx + "," + L.cy] = { recipe: "boopPulse", t: gameNow(), geometry: L.geometry, modifier: "none" };
+    sounds.thud(0.4);
+    if (L.taps < 3) return;
+    actor.cannonLoad = null; actor.cannonCooldown = 0; actor.cannonNoLoadT = CANNON_ESCAPE_NOLOAD_MS;
+    actor.x = L.fx; actor.y = L.fy; actor.grounded = false;
+    if (gravAxis() === "x") { actor.vx = -gravSign() * 320; actor.vy = 0; }
+    else { actor.vx = backSign * 180; actor.vy = -gravSign() * 320; }
+    sounds.boing && sounds.boing();
+    log("Hopped out!");
   }
   function tickCannonLoad(actor, dt) {
     const L = actor.cannonLoad;
@@ -9323,6 +9346,7 @@
     }
     const map = ["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," ","w","W","a","A","s","S","d","D"];
     if (map.includes(e.key)) e.preventDefault();
+    if (!e.repeat && !gamePaused) cannonEscapeTap(actors.find(a => a.isPlayer), e.key);
     keys[e.key] = true;
   });
   window.addEventListener("keyup", (e) => { keys[e.key] = false; });
@@ -9988,6 +10012,7 @@
     if (actor.bouncyCooldown > 0) actor.bouncyCooldown -= dt * 1000;
     if (actor.doorCooldown > 0) actor.doorCooldown -= dt * 1000;
     if (actor.cannonCooldown > 0) actor.cannonCooldown -= dt * 1000;
+    if (actor.cannonNoLoadT > 0) actor.cannonNoLoadT -= dt * 1000;
     if (actor.warpCooldown > 0) actor.warpCooldown -= dt * 1000;
     if (actor.fanKickCooldown > 0) actor.fanKickCooldown -= dt * 1000;
     if (actor.displacedCooldown > 0) actor.displacedCooldown -= dt * 1000;
@@ -11310,7 +11335,7 @@
       actor.ridingMover = null; actor.lastDryX = null; actor.lastDryY = null; actor.lsTrail = null; actor.lethalGraceT = 0;
       actor.vx = 0; actor.vy = 0;
       actor.fallStartY = null; actor.lastY = null; actor.ballistic = false;
-      actor.cannonLoad = null; actor.cannonExit = null; actor.vortexHidden = false; actor.fuseWaitLand = false;
+      actor.cannonLoad = null; actor.cannonNoLoadT = 0; actor.cannonExit = null; actor.vortexHidden = false; actor.fuseWaitLand = false;
     });
   }
 
@@ -17445,7 +17470,7 @@
       chipClamp, chipFreq, chipPeriodF, makeChipSynth, chipJoinChunks, chipFinishSamples,
       chipDesignLength, chipAt, renderChipDesign, getChipBuffer, playChip,
       bounceOffTrampolineObjects, carryableGeometryDirection, isCarryableTileGeometry,
-      tryGrabNearestCarryable, convertGrabbedTileToActor, convertBombTilesToActors, cellOccupiedByStandable, recoverStrayActor, keepPlayerOnBoard, trackLavaSafe, lavaRescue, setCheckpoint, respawnAtCheckpoint, resetActorsToSpawn, purgeSpawnedActors, placeCarryableActor, attachCarryable,
+      tryGrabNearestCarryable, convertGrabbedTileToActor, convertBombTilesToActors, cellOccupiedByStandable, recoverStrayActor, keepPlayerOnBoard, trackLavaSafe, lavaRescue, cannonEscapeTap, setCheckpoint, respawnAtCheckpoint, resetActorsToSpawn, purgeSpawnedActors, placeCarryableActor, attachCarryable,
       dropCarriedObject, throwCarriedObject, detonateCarriedBombAt, pauseBombFuseIfTicking, startOrResumeBombFuse,
       removeActorById, removeActorObject, log, addScore, roomCellKey, gameplayKey, frame, handleFatalError
     ];
@@ -17545,7 +17570,7 @@
       `const BOUNCY_LAUNCH_SPEED = ${BOUNCY_LAUNCH_SPEED}, HAZARD_KNOCKBACK_SPEED = ${HAZARD_KNOCKBACK_SPEED};`,
       `const GRAVITY_OFF_POP_SPEED = ${GRAVITY_OFF_POP_SPEED};`,
       `const HAZARD_COOLDOWN_MS = ${HAZARD_COOLDOWN_MS}, DIG_DURATION_MS = ${DIG_DURATION_MS};`,
-      `const CANNON_LAUNCH_SPEED = ${CANNON_LAUNCH_SPEED}, CANNON_COOLDOWN_MS = ${CANNON_COOLDOWN_MS};`,
+      `const CANNON_LAUNCH_SPEED = ${CANNON_LAUNCH_SPEED}, CANNON_COOLDOWN_MS = ${CANNON_COOLDOWN_MS}, CANNON_ESCAPE_NOLOAD_MS = ${CANNON_ESCAPE_NOLOAD_MS};`,
       `const BOMB_FUSE_MS = ${BOMB_FUSE_MS}, BOMB_BLAST_KNOCKBACK_SPEED = ${BOMB_BLAST_KNOCKBACK_SPEED};`,
       `const BOMB_IMPACT_DETONATE_SPEED = ${BOMB_IMPACT_DETONATE_SPEED};`,
       `const BOMB_FALL_DETONATE_TILES = ${BOMB_FALL_DETONATE_TILES};`,
@@ -17785,6 +17810,7 @@
     if ((e.key === "p" || e.key === "P") && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); if (!e.repeat) togglePause(); return; }
     const map = ["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," ","w","W","a","A","s","S","d","D"];
     if (map.includes(e.key)) e.preventDefault();
+    if (!e.repeat && !gamePaused) cannonEscapeTap(actors.find(a => a.isPlayer), e.key);
     keys[e.key] = true;
   });
   window.addEventListener("keyup", (e) => { keys[e.key] = false; });
