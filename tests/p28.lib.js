@@ -14,6 +14,6 @@ exports.open = async function (projPath, opts = {}) {
   const errs = []; page.on("pageerror", e => errs.push(String(e))); page.on("dialog", d => d.accept());
   await page.goto("file://" + tmp + "#t"); await page.waitForFunction(() => window.__m);
   const json = fs.readFileSync(projPath, "utf8");
-  await page.evaluate((j) => { const s = JSON.parse(j); const d = s.data || s; window.__m.restoreProjectSnapshot(structuredClone(d)); window.__m.activateRoom(d.currentRoomId != null ? d.currentRoomId : d.rooms[0].id); }, json);
+  await page.evaluate((j) => { const s = JSON.parse(j); const d = s.data || s; window.__proj = d; window.__m.restoreProjectSnapshot(structuredClone(d)); window.__m.activateRoom(d.currentRoomId != null ? d.currentRoomId : d.rooms[0].id); }, json);
   return { b, page, errs, tmp };
 };

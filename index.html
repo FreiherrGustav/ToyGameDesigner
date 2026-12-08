@@ -2059,6 +2059,8 @@
   const POWERUP_DEF_IDS = ["colHeart", "colKey", "colStar"];
   const MAX_SPARE_HEARTS = 3;      // spare hearts on top of the always-full base heart (4 shown max)
   const HIT_INVULN_MS = 1200;      // flicker window after a spare heart takes a hit
+  // Lava/spikes cost a spare heart before a life: the hero is put back on the last safe spot it stood on.
+  const LAVA_TRAIL_MS = 150, LAVA_TRAIL_MAX = 12, LAVA_RESCUE_BACK_MS = 600, LAVA_RESCUE_GRACE_MS = 1000;
   const STAR_DURATION_MS = 6000;   // ghost mode length
   const STAR_WARNING_MS = 1500;    // last stretch flickers faster
   const KEY_TINT_FROM = ["#f9d941", "#fcef78", "#efb027"]; // KEY_ART's three yellows: body, highlight, shadow
@@ -8308,10 +8310,49 @@
   // splat animation actually finishes (see renderGame's matching check): showing them immediately
   // would bury the one new comedic beat this patch adds under a dark overlay before it's even had
   // a chance to play, and would stack the game-over jingle right on top of the splat sound.
-  function triggerLethalHazard(actor) {
+  // The hero's recent clean standing spots (one every LAVA_TRAIL_MS, newest last): grounded, not in a tile, nothing lethal within a
+  // tile of the box, not on a crumbling trap. lavaRescue() puts the hero back on one from about LAVA_RESCUE_BACK_MS ago.
+  function trackLavaSafe(p) {
+    if (!p.isPlayer || p.carried || p.cannonLoad || p.dragging || p.ballistic || !p.grounded) return;
+    const now = gameNow();
+    if (p.lsRoom !== currentRoomId) { p.lsTrail = []; p.lsRoom = currentRoomId; }
+    const trail = p.lsTrail || (p.lsTrail = []);
+    if (trail.length && now - trail[trail.length - 1].t < LAVA_TRAIL_MS) return;
+    if (actorBlockedByTiles(p)) return;
+    const c0 = Math.floor((p.x - TILE) / TILE), c1 = Math.floor((p.x + p.w + TILE) / TILE);
+    const r0 = Math.floor((p.y - TILE) / TILE), r1 = Math.floor((p.y + p.h + TILE) / TILE);
+    for (let cy = r0; cy <= r1; cy++) for (let cx = c0; cx <= c1; cx++) if (modifierAt(cx, cy) === "lethal") return;
+    for (const c of cellsUnderneath(p)) if (modifierAt(c.cx, c.cy) === "trap") return;
+    trail.push({ x: p.x, y: p.y, t: now });
+    if (trail.length > LAVA_TRAIL_MAX) trail.shift();
+  }
+  // Spends a spare heart and moves the hero back to a safe spot (else the checkpoint / room start). Returns true when it did.
+  function lavaRescue(actor) {
+    let spot = null;
+    const trail = actor.lsRoom === currentRoomId ? actor.lsTrail : null;
+    if (trail && trail.length) {
+      const now = gameNow();
+      for (let i = trail.length - 1; i >= 0; i--) if (now - trail[i].t >= LAVA_RESCUE_BACK_MS) { spot = trail[i]; break; }
+      if (!spot) spot = trail[0];
+    }
+    if (!spot) spot = (checkpoint && checkpoint.roomId === currentRoomId) ? { x: checkpoint.x, y: checkpoint.y } : { x: startPos.x, y: startPos.y };
+    spareHearts--;
+    actor.x = spot.x; actor.y = spot.y; actor.vx = 0; actor.vy = 0;
+    actor.ridingMover = null; actor.cannonExit = null; actor.fallStartY = null;
+    actor.invulnT = HIT_INVULN_MS; actor.lethalGraceT = LAVA_RESCUE_GRACE_MS; actor.hazardCooldown = HAZARD_COOLDOWN_MS;
+    playActorSound(actor, "yelp");
+    playRecipe(actor, "caughtBounceIn");
+    renderPlayHUD();
+    log("A heart pulled you out! (" + spareHearts + " spare left)");
+    return true;
+  }
+  function triggerLethalHazard(actor, source) {
     if (levelResetPending) return; // already dying: staying in the lava must not spend a second life
     if (starTimer > 0) return; // ghost mode — deliberately NOT setting hazardCooldown, so it bites the moment the star ends
     if (actor.hazardCooldown > 0) return;
+    if (actor.lethalGraceT > 0) return; // just pulled out by a heart: the flicker window is also safe from lethal ground
+    // A spare heart pays for it instead of a life (not for the Runner camera's chase line: pulling you back would not help).
+    if (source !== "runner" && actor.isPlayer && appMode === "play" && !playSessionEnded && spareHearts > 0 && lavaRescue(actor)) return;
     actor.hazardCooldown = HAZARD_COOLDOWN_MS;
     playActorSound(actor, "splat");
     playRecipe(actor, "splatDisintegrate");
@@ -9941,6 +9982,7 @@
 
     if (actor.hazardCooldown > 0) actor.hazardCooldown -= dt * 1000;
     if (actor.invulnT > 0) actor.invulnT -= dt * 1000;
+    if (actor.lethalGraceT > 0) actor.lethalGraceT -= dt * 1000;
     if (actor.goalCooldown > 0) actor.goalCooldown -= dt * 1000;
     if (actor.flipCooldown > 0) actor.flipCooldown -= dt * 1000;
     if (actor.bouncyCooldown > 0) actor.bouncyCooldown -= dt * 1000;
@@ -10183,7 +10225,7 @@
   // this is just a new trigger condition feeding into it, not a new reaction.
   function checkRunnerFailState(player) {
     if (!player || cameraMode !== "runner" || playSessionEnded) return;
-    if (player.x + player.w <= cameraX) triggerLethalHazard(player);
+    if (player.x + player.w <= cameraX) triggerLethalHazard(player, "runner");
   }
 
   // v2.19: advances every spawner tile's countdown and fires it when ready — scans the room's
@@ -10545,6 +10587,7 @@
       stepActor(actor, dt, player);
       recoverStrayActor(actor);
       keepPlayerOnBoard(actor, dt);
+      trackLavaSafe(actor);
     }
     for (const link of rideLinks) {
       const platform = actors.find(a => a.id === link.platformId);
@@ -11264,7 +11307,7 @@
         if (def && def.temperament === MOVING_PLATFORM_KIND) actor.platformT = 0;
         if (def && def.temperament === MOVER_KIND) { actor.moverT = 0; moverPlaceAt(actor); }
       }
-      actor.ridingMover = null; actor.lastDryX = null; actor.lastDryY = null;
+      actor.ridingMover = null; actor.lastDryX = null; actor.lastDryY = null; actor.lsTrail = null; actor.lethalGraceT = 0;
       actor.vx = 0; actor.vy = 0;
       actor.fallStartY = null; actor.lastY = null; actor.ballistic = false;
       actor.cannonLoad = null; actor.cannonExit = null; actor.vortexHidden = false; actor.fuseWaitLand = false;
@@ -17402,7 +17445,7 @@
       chipClamp, chipFreq, chipPeriodF, makeChipSynth, chipJoinChunks, chipFinishSamples,
       chipDesignLength, chipAt, renderChipDesign, getChipBuffer, playChip,
       bounceOffTrampolineObjects, carryableGeometryDirection, isCarryableTileGeometry,
-      tryGrabNearestCarryable, convertGrabbedTileToActor, convertBombTilesToActors, cellOccupiedByStandable, recoverStrayActor, keepPlayerOnBoard, setCheckpoint, respawnAtCheckpoint, resetActorsToSpawn, purgeSpawnedActors, placeCarryableActor, attachCarryable,
+      tryGrabNearestCarryable, convertGrabbedTileToActor, convertBombTilesToActors, cellOccupiedByStandable, recoverStrayActor, keepPlayerOnBoard, trackLavaSafe, lavaRescue, setCheckpoint, respawnAtCheckpoint, resetActorsToSpawn, purgeSpawnedActors, placeCarryableActor, attachCarryable,
       dropCarriedObject, throwCarriedObject, detonateCarriedBombAt, pauseBombFuseIfTicking, startOrResumeBombFuse,
       removeActorById, removeActorObject, log, addScore, roomCellKey, gameplayKey, frame, handleFatalError
     ];
@@ -17523,7 +17566,7 @@
       `const MASS_LIGHT = ${MASS_LIGHT}, MASS_MEDIUM = ${MASS_MEDIUM}, MASS_HEAVY = ${MASS_HEAVY}, MASS_ANCHORED = ${MASS_ANCHORED}, COLLISION_SLIVER_PX = ${COLLISION_SLIVER_PX}, CANNON_CORNER_SLACK_PX = ${CANNON_CORNER_SLACK_PX}, MASS_RESTITUTION = ${MASS_RESTITUTION}, MASS_MIN_SEPARATION = ${MASS_MIN_SEPARATION}, MASS_MAX_SPEED = ${MASS_MAX_SPEED}, HIT_THUD_FULL_SPEED = ${HIT_THUD_FULL_SPEED}, MASS_TRANSFER_MIN_SPEED = ${MASS_TRANSFER_MIN_SPEED}, MASS_LAND_THUD_MIN_SPEED = ${MASS_LAND_THUD_MIN_SPEED};`,
       `const ACTOR_CONTACT_COOLDOWN_MS = ${ACTOR_CONTACT_COOLDOWN_MS};`,
       `const DEFAULT_LIVES = ${DEFAULT_LIVES};`,
-      `const POWERUP_DEF_IDS = ${JSON.stringify(POWERUP_DEF_IDS)}, MAX_SPARE_HEARTS = ${MAX_SPARE_HEARTS}, HIT_INVULN_MS = ${HIT_INVULN_MS}, STAR_DURATION_MS = ${STAR_DURATION_MS}, STAR_WARNING_MS = ${STAR_WARNING_MS}, KEY_TINT_FROM = ${JSON.stringify(KEY_TINT_FROM)};`,
+      `const POWERUP_DEF_IDS = ${JSON.stringify(POWERUP_DEF_IDS)}, MAX_SPARE_HEARTS = ${MAX_SPARE_HEARTS}, HIT_INVULN_MS = ${HIT_INVULN_MS}, LAVA_TRAIL_MS = ${LAVA_TRAIL_MS}, LAVA_TRAIL_MAX = ${LAVA_TRAIL_MAX}, LAVA_RESCUE_BACK_MS = ${LAVA_RESCUE_BACK_MS}, LAVA_RESCUE_GRACE_MS = ${LAVA_RESCUE_GRACE_MS}, STAR_DURATION_MS = ${STAR_DURATION_MS}, STAR_WARNING_MS = ${STAR_WARNING_MS}, KEY_TINT_FROM = ${JSON.stringify(KEY_TINT_FROM)};`,
       `const END_ACTIONS_DELAY_MS = ${END_ACTIONS_DELAY_MS}, CONFETTI_COLORS = ${JSON.stringify(CONFETTI_COLORS)};`,
       `const READY_DURATION_MS = ${READY_DURATION_MS}, CLOUD_DRIFT_PX_S = ${CLOUD_DRIFT_PX_S}, SKY_CLIP_IDS = ${JSON.stringify(SKY_CLIP_IDS)};`,
       `const IDLE_BREATH_STEPS = ${JSON.stringify(IDLE_BREATH_STEPS)}, IDLE_BREATH_MS = ${IDLE_BREATH_MS}, IDLE_STRETCH_ROW = ${IDLE_STRETCH_ROW};`,
