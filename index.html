@@ -1921,7 +1921,7 @@
   // without the normal movement cap clamping the horizontal component back down mid-flight —
   // see stepActor()'s recentlyLaunched exemption.
   const CANNON_COOLDOWN_MS = 800;
-  const CANNON_ESCAPE_NOLOAD_MS = 500;
+  const CANNON_ESCAPE_NOLOAD_MS = 500, CANNON_ESCAPE_TAP_EXTEND_MS = 100;
   // A cannon LOADS whatever hits it (the actor is pulled into the barrel, hidden and frozen) and fires
   // it this long later from the muzzle at the fixed CANNON_LAUNCH_SPEED/45-degree direction, so every shot
   // from a given cannon follows the same arc no matter how it was hit.
@@ -8579,6 +8579,7 @@
     const leftScreen = -(gravAxis() === "x" ? 1 : rightSign());
     if ((isL ? leftScreen : -leftScreen) !== backSign) { L.taps = 0; return; }
     L.taps = (L.taps || 0) + 1;
+    L.t += CANNON_ESCAPE_TAP_EXTEND_MS; // each backward tap holds the load a little longer (only when tapping)
     if (L.cx != null) tileAnimState[L.cx + "," + L.cy] = { recipe: "boopPulse", t: gameNow(), geometry: L.geometry, modifier: "none" };
     sounds.thud(0.4);
     if (L.taps < 3) return;
@@ -17570,7 +17571,7 @@
       `const BOUNCY_LAUNCH_SPEED = ${BOUNCY_LAUNCH_SPEED}, HAZARD_KNOCKBACK_SPEED = ${HAZARD_KNOCKBACK_SPEED};`,
       `const GRAVITY_OFF_POP_SPEED = ${GRAVITY_OFF_POP_SPEED};`,
       `const HAZARD_COOLDOWN_MS = ${HAZARD_COOLDOWN_MS}, DIG_DURATION_MS = ${DIG_DURATION_MS};`,
-      `const CANNON_LAUNCH_SPEED = ${CANNON_LAUNCH_SPEED}, CANNON_COOLDOWN_MS = ${CANNON_COOLDOWN_MS}, CANNON_ESCAPE_NOLOAD_MS = ${CANNON_ESCAPE_NOLOAD_MS};`,
+      `const CANNON_LAUNCH_SPEED = ${CANNON_LAUNCH_SPEED}, CANNON_COOLDOWN_MS = ${CANNON_COOLDOWN_MS}, CANNON_ESCAPE_NOLOAD_MS = ${CANNON_ESCAPE_NOLOAD_MS}, CANNON_ESCAPE_TAP_EXTEND_MS = ${CANNON_ESCAPE_TAP_EXTEND_MS};`,
       `const BOMB_FUSE_MS = ${BOMB_FUSE_MS}, BOMB_BLAST_KNOCKBACK_SPEED = ${BOMB_BLAST_KNOCKBACK_SPEED};`,
       `const BOMB_IMPACT_DETONATE_SPEED = ${BOMB_IMPACT_DETONATE_SPEED};`,
       `const BOMB_FALL_DETONATE_TILES = ${BOMB_FALL_DETONATE_TILES};`,
