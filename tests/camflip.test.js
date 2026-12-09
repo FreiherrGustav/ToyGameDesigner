@@ -41,8 +41,8 @@ async function run(file){const b=await chromium.launch({executablePath:"/opt/pw-
   // D: a brief touch of the reversal trigger (under the dwell) does not flip
   fresh();walk("ArrowRight",150);for(let i=0;i<60;i++)E("tick(1/60)");c=counter();
   // walk left until just past the reversal trigger, then straight back
-  key("ArrowLeft",true);let f=0;while(f<400){E("tick(1/60)");const s=st();c.rec(s);f++;if(s.f<0.125)break}key("ArrowLeft",false);key("ArrowRight",true);
-  let below=0;for(let i=0;i<40;i++){E("tick(1/60)");const s=st();c.rec(s);if(s.f<0.12)below++}key("ArrowRight",false);for(let i=0;i<30;i++){E("tick(1/60)");c.rec(st())}out.D=c.get();out.D_frames=f;out.D_below=below;
+  key("ArrowLeft",true);let f=0;while(f<400){E("tick(1/60)");const s=st();c.rec(s);f++;if(s.f<0.215)break}key("ArrowLeft",false);key("ArrowRight",true);
+  let below=0;for(let i=0;i<40;i++){E("tick(1/60)");const s=st();c.rec(s);if(s.f<0.2)below++}key("ArrowRight",false);for(let i=0;i<30;i++){E("tick(1/60)");c.rec(st())}out.D=c.get();out.D_frames=f;out.D_below=below;
   return out});
  await b.close();return {res,errs}}
 (async()=>{let base=null;for(const [name,f] of Object.entries(files).reverse()){const {res,errs}=await run(f);if(name==="old")base=res;console.log("== "+name,JSON.stringify(res));

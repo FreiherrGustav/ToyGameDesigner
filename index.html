@@ -1872,12 +1872,12 @@
   // inside the dead zone: cameraX is simply never touched there, not eased toward itself.
   const CAMERA_DEADZONE_SHIFT_RATE = 16;
   // Reversal hysteresis. After a shift one way, a shift back the other way needs MORE than the normal trigger:
-  // the hero must get within CAMERA_REVERSE_TRIGGER_FRAC of the opposite screen edge (12%, instead of 25%), and stay
+  // the hero must get within CAMERA_REVERSE_TRIGGER_FRAC of the opposite screen edge (20%, instead of 25%), and stay
   // there for CAMERA_REVERSE_DWELL_S, so a hero standing near the edge of the dead zone (or wobbling on a belt, a
   // platform or a bounce) can't make the view swing back and forth. Within CAMERA_REVERSE_EXTREME_FRAC of the edge
   // (nearly off screen) the dwell is skipped. Going on in the SAME direction keeps the normal 75% / 25% triggers.
-  const CAMERA_REVERSE_TRIGGER_FRAC = 0.12;
-  const CAMERA_REVERSE_DWELL_S = 0.22;
+  const CAMERA_REVERSE_TRIGGER_FRAC = 0.2;
+  const CAMERA_REVERSE_DWELL_S = 0.1;
   const CAMERA_REVERSE_EXTREME_FRAC = 0.03;
   // Peek ("look ahead"): hold Shift in a Follow-camera room and the VIEW slides up to PEEK_TILES toward
   // the way the hero is facing (or the held Left/Right), then eases back on release. It is a view offset
