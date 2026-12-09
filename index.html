@@ -1879,6 +1879,8 @@
   const CAMERA_REVERSE_TRIGGER_FRAC = 0.2;
   const CAMERA_REVERSE_DWELL_S = 0.1;
   const CAMERA_REVERSE_EXTREME_FRAC = 0.03;
+  const CAMERA_CLAMP_MIN_SPEED = 80; // px/s the hero must be moving back for that
+  const CAMERA_CLAMP_REVERSE_FRAC = 0.5; // reversal trigger (from the screen edge the hero left) when the camera is clamped at a room end
   // Peek ("look ahead"): hold Shift in a Follow-camera room and the VIEW slides up to PEEK_TILES toward
   // the way the hero is facing (or the held Left/Right), then eases back on release. It is a view offset
   // on top of cameraX, never written into cameraX, so the dead-zone camera and everything that reads
@@ -10189,8 +10191,16 @@
             // A shift back the way the last one came from is a reversal: it needs the hero much closer to the
             // far edge (CAMERA_REVERSE_TRIGGER_FRAC) for CAMERA_REVERSE_DWELL_S. Going on the same way uses the
             // normal triggers. A side whose camera is already at the room's end needs no shift at all.
-            const rightTrig = cameraLastShift === "left" ? 1 - CAMERA_REVERSE_TRIGGER_FRAC : CAMERA_DEADZONE_TRIGGER_FRAC;
-            const leftTrig = cameraLastShift === "right" ? CAMERA_REVERSE_TRIGGER_FRAC : 1 - CAMERA_DEADZONE_TRIGGER_FRAC;
+            // When the camera sits clamped at the room end the hero came from (it could not follow them any further), the hero
+            // is wherever the room edge left them, often far over in the frame, so turning back uses CAMERA_CLAMP_REVERSE_FRAC
+            // (the middle of the screen) instead of the far-edge reversal trigger.
+            const clampedRight = cameraX >= maxCameraX - 0.5, clampedLeft = cameraX <= 0.5;
+            // It only applies while the hero really is moving back (a hero still running toward the clamped end must not
+            // pan the camera away from it).
+            const rightRev = clampedLeft && player.vx > CAMERA_CLAMP_MIN_SPEED ? CAMERA_CLAMP_REVERSE_FRAC : 1 - CAMERA_REVERSE_TRIGGER_FRAC;
+            const leftRev = clampedRight && player.vx < -CAMERA_CLAMP_MIN_SPEED ? 1 - CAMERA_CLAMP_REVERSE_FRAC : CAMERA_REVERSE_TRIGGER_FRAC;
+            const rightTrig = cameraLastShift === "left" ? rightRev : CAMERA_DEADZONE_TRIGGER_FRAC;
+            const leftTrig = cameraLastShift === "right" ? leftRev : 1 - CAMERA_DEADZONE_TRIGGER_FRAC;
             let cand = null;
             if (frac > rightTrig && cameraX < maxCameraX - 0.5) cand = "right";
             else if (frac < leftTrig && cameraX > 0.5) cand = "left";
@@ -17487,7 +17497,7 @@
       `const CAMERA_DEADZONE_TRIGGER_FRAC = ${CAMERA_DEADZONE_TRIGGER_FRAC}, CAMERA_DEADZONE_ANCHOR_FRAC = ${CAMERA_DEADZONE_ANCHOR_FRAC};`,
       `const CAMERA_DEADZONE_SETTLE_EPS = ${CAMERA_DEADZONE_SETTLE_EPS};`,
       `const CAMERA_DEADZONE_SHIFT_RATE = ${CAMERA_DEADZONE_SHIFT_RATE};`,
-      `const CAMERA_REVERSE_TRIGGER_FRAC = ${CAMERA_REVERSE_TRIGGER_FRAC}, CAMERA_REVERSE_DWELL_S = ${CAMERA_REVERSE_DWELL_S}, CAMERA_REVERSE_EXTREME_FRAC = ${CAMERA_REVERSE_EXTREME_FRAC};`,
+      `const CAMERA_REVERSE_TRIGGER_FRAC = ${CAMERA_REVERSE_TRIGGER_FRAC}, CAMERA_REVERSE_DWELL_S = ${CAMERA_REVERSE_DWELL_S}, CAMERA_REVERSE_EXTREME_FRAC = ${CAMERA_REVERSE_EXTREME_FRAC}, CAMERA_CLAMP_REVERSE_FRAC = ${CAMERA_CLAMP_REVERSE_FRAC}, CAMERA_CLAMP_MIN_SPEED = ${CAMERA_CLAMP_MIN_SPEED};`,
       `const PEEK_TILES = ${PEEK_TILES}, PEEK_RATE = ${PEEK_RATE};`,
       `const SOUND_PATCHES = ${JSON.stringify(SOUND_PATCHES)};`,
       `const CHIP_CPU = ${CHIP_CPU};`,

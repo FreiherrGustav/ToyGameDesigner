@@ -43,6 +43,8 @@ async function run(file){const b=await chromium.launch({executablePath:"/opt/pw-
   // walk left until just past the reversal trigger, then straight back
   key("ArrowLeft",true);let f=0;while(f<400){E("tick(1/60)");const s=st();c.rec(s);f++;if(s.f<0.215)break}key("ArrowLeft",false);key("ArrowRight",true);
   let below=0;for(let i=0;i<40;i++){E("tick(1/60)");const s=st();c.rec(s);if(s.f<0.2)below++}key("ArrowRight",false);for(let i=0;i<30;i++){E("tick(1/60)");c.rec(st())}out.D=c.get();out.D_frames=f;out.D_below=below;
+  // E: camera clamped at the room's right end, hero runs back left: the camera must follow near mid-screen; F: running right into the end never pans left
+  fresh();{let c2=counter();walk("ArrowRight",420,c2.rec);out.F=c2.get();for(let i=0;i<60;i++)E("tick(1/60)");const c3=counter();let first=null,n=0;walk("ArrowLeft",240,s=>{c3.rec(s);n++;if(s.side&&first==null)first=+(n/60).toFixed(2)});out.E=Object.assign(c3.get(),{first});}
   return out});
  await b.close();return {res,errs}}
 (async()=>{let base=null;for(const [name,f] of Object.entries(files).reverse()){const {res,errs}=await run(f);if(name==="old")base=res;console.log("== "+name,JSON.stringify(res));
@@ -54,7 +56,9 @@ async function run(file){const b=await chromium.launch({executablePath:"/opt/pw-
   ok("B: the hero stays on screen the whole time",res.B.minF>0.02&&res.B.maxF<0.98,`f ${res.B.minF.toFixed(2)}..${res.B.maxF.toFixed(2)}`);
   ok("B: it settles back toward the opposite rest point",res.B_f>0.6,`f ${res.B_f.toFixed(2)}`);
   ok("C: walking on in one direction follows exactly as before",!base||Math.abs(res.C.travel-base.C.travel)<=5,JSON.stringify(res.C)+(base?" base "+base.C.travel:""));
-  ok("D: a quick brush with the reversal trigger does not flip",res.D.starts===0,JSON.stringify(res.D)+" below-trigger frames "+res.D_below);
+  ok("E: clamped at the room end, turning back shifts the camera while the hero is still near mid-screen",res.E.first!=null&&res.E.first<2.2&&res.E.minF>0.4,JSON.stringify(res.E));
+  ok("F: running right into the room end never pans the camera left",res.F.starts===1,JSON.stringify(res.F));
+    ok("D: a quick brush with the reversal trigger does not flip",res.D.starts===0,JSON.stringify(res.D)+" below-trigger frames "+res.D_below);
  } else {console.log("   (baseline) A flips:",res.A.starts,"A2 flips:",res.A2.starts,"D flips:",res.D.starts)}
 }
 console.log(`\n${pass} passed, ${fail} failed`);process.exit(fail?1:0)})();
