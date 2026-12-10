@@ -6393,6 +6393,14 @@ Measured on a 72-wide room: after a long run right the camera stops at the room'
 
 A "keep progress on death" rule for rooms with "stays gone" enemies (dead enemies and broken tiles surviving a respawn, plus a 2.5 s grace) was built and then reverted at the user's request: it would change existing one-off levels, and a Game Rules option for it was judged too much clutter. Death still returns the current room to its pristine state (see "Door checkpoints"). `tests/p28.lib.js` (the Rampart harness) stays; `examples/rampart-3.json` is my-project_28 with four hearts at the left stations and plays under the normal death rule.
 
+## Monster's Den makeover (examples/monsters-den-makeover.json; the built-in sample is untouched)
+
+`node tests/den.makeover.gen.js` reads the current built-in `MONSTERS_DEN_PROJECT`, copies every gameplay layer untouched (tiles, channel colors, actors, defs, links, switch state: checked equal field by field) and rewrites only the Paint layer, the ground-skin layer and the defs for them. **No gameplay was changed or added**; the user wanted polish first, to test before committing. The original's look was the default pale checkerboard with plain grey walls and nearly invisible gates, so the puzzle's wiring was hard to read.
+- **Rooms have moods**: warm firelit start (the floor glows in two frames at the flames' pace), slate hall, maroon den (bones, straw, claw marks, skull), blue vault (glowing rune walls), gold gem chamber, mossy green lower hall, dim cell. Walls take the look of the room they face (brick courses, cracks, moss), with animated torches, three banners, claw and bone walls at the den.
+- **Puzzle legibility, Paint only**: every plate, switch and gate sits on a colored inlay (red, blue, orange, green) and a matching diamond rune lies on the floor where each pair is approached, so the wiring reads in the dark palette. The flame stubs are `mdEmber` (a lethal-modifier skin, so no tint). Most decoration tiles are `hidden` so the Paint tab stays short; three wall skins join the Ground row.
+- **Ideas not built** (puzzle or escape additions, for the user to choose): lure the monster into the start-room flames (fire sends a "comes back" character home, which already works), the green plate plus gates form a kiting loop when held open, a re-sealable monster cage.
+- Checked: loads and plays with no errors; a crate on the blue plate opens the blue gates. Not played through; not looked at in other viewport sizes.
+
 ## Git / commit conventions
 
 - One file changes almost every commit: `index.html`. Commit messages so
