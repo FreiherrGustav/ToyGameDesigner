@@ -6463,6 +6463,10 @@ Verified with a key-driven bot (real key events, hook-injected copy): the swap r
 the recovery reopens the Gate and reaches the Den; running across the bridge is safe, stopping on it drops into the spikes (a life). Not done: a human playtest, the Den's own puzzle was not re-run end to end,
 an exported-game playthrough, Firefox.
 
+## The Lair needs all three plates; the Den gets a crate (built-in Monster's Den)
+
+`tests/den.lair2.patch.js` (run on a fresh `examples/monsters-den-lair.json`, then re-embed as `MONSTERS_DEN_PROJECT`) changes the built-in sample's puzzle. **Lair:** three plates in three colors, each holding its own full-height Gate, the three Gates in series before the door (yellow x19, orange x20, green x21), so the door is only reachable while all three are held at once: an **orange plate** by the start (x1), the **yellow weight pad** (x11-12, before the one-tile step), and the **idol on a green plate in a niche over the tunnel's middle tooth** (16,13). The two crates (now at x2 and x4, hero between them at x3) go on the orange and yellow plates; the idol is the third weight. **Deliberate trade-off:** the old idol swap is gone (two crates cannot also replace the idol, so the third weight has to be the idol). Taking the idol (jump into the niche) drops the green Gate for good: restart is the only recovery, and a kid mashing jump while crossing the tunnel can do it by accident (the bot did at 144 fps). The orange plate's crate is dropped facing left at x of about 1.7-2.7 (the wall is on its other side); the pad crate is carried over the bridge as before. Verified by scripted teleports at 30/60/144 fps: all three held gets through to the Den; missing orange stops at the orange gate; missing yellow stops at the yellow gate; idol taken closes the green gate. **Not done:** a full human-style run, and no recovery path if the idol is taken. **Den:** one extra crate at (14,15) in the bottom hall below the green gates (top-down, no gravity). Earlier Lair sections (idol swap, weight pad) are history.
+
 ## Git / commit conventions
 
 - One file changes almost every commit: `index.html`. Commit messages so
