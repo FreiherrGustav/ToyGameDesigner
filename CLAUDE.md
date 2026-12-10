@@ -6413,6 +6413,15 @@ In Play (and exports), open-air wind (`none:wind-*`) no longer draws the flat te
 - **Art** is all Paint (`wh_*` background defs, hidden from the Paint tab) and ground skins (`wh_*` in `groundTileDefs`, not in `groundSlotIds`): wallpaper, wainscot, brass elevator doors, marble floor, shelves, chandelier, sconces, a 5x7 pixel font for LOBBY / ELEVATOR / PENTHOUSE signs, a night-skyline window. Lobby/Penthouse boards are built in code; the Elevator and Hallway boards are the user's own.
 - `tests/gravdir.test.js` correctly reports this sample as different from older builds. Not done: the Elevator's and Hallway's original routes were not re-run end to end (their boards are unchanged apart from the door tile, the removed player and the hallway goal row); exported game not re-played; no Surprise or landing change.
 
+## The World's Worst Elevator hotel: lighter and sillier, a daytime hole, an open floor that costs a life
+
+Follow-up to the hotel makeover. Presentation plus one level fix, all inside `worstElevatorHotel(snap)`.
+- **Palette**: pink Lobby (cream wainscot, cream/sky-blue marble, orange desk, daylight window), light steel-blue Elevator (orange spring walls), mint Hallway with bright pink carpet, lavender Penthouse with a daytime skyline. New signs (`sign(room,x,y,text,style)`, three plate styles g/b/y; glyphs M I D F C G added to `HOTEL_FONT`): SMOLIDAY INN, NO REFUNDS, ELEVATOR, NO DIVING and POOL over the hole, PENTHOUSE, TOO FANCY.
+- **The hole looks outside**: smaller crater filled with four sky bands (Paint), plaster rim tiles, two clouds, and a cheat "Superman" strip: seven Paint tiles (`wh_sm0..6`, 30 frames, `frameMs` 150) that share the Paint clock, each showing the slice of a 10x5 pixel figure flying left to right across row 13.
+- **Open floor**: Hallway row 17 cols 7..18 are `none:lethal` with a fully transparent skin `wh_void` (geometry none, modifier lethal), so falling costs a life (or a spare heart); solid carpet remains cols 1..6 and 19..22 so the jump into the first cannon at (5,13) still works. Verified: a fall takes a life and restarts at the checkpoint.
+- **Cannon fix**: the second cannon (16,5) shoots up to row ~1.2-1.5 and used to hit the locked door at the apex. The locked door/door moved down to row 2 (door link `2:22,2`; return link arrives at row 2), a ledge `solid` at (20..22,3) and a door frame `solid` at (21..22,1). Traced the shot with no input and holding Right at 30/60/144/240 fps: it always ends standing at x 20.31 beside the locked door. Without the frame block the shot cleared the door at 144 fps and landed on top of it.
+- Verified: lobby bot 30/60 fps, hallway bot (no key blocked; key opens Penthouse and wins). Not run: an exported-game playthrough.
+
 ## Git / commit conventions
 
 - One file changes almost every commit: `index.html`. Commit messages so

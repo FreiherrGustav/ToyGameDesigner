@@ -4163,7 +4163,10 @@
     R: ["####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#"], H: ["#...#", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"],
     W: ["#...#", "#...#", "#...#", "#.#.#", "#.#.#", "##.##", "#...#"], P: ["####.", "#...#", "#...#", "####.", "#....", "#....", "#...."],
     N: ["#...#", "##..#", "##..#", "#.#.#", "#..##", "#..##", "#...#"], U: ["#...#", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."],
-    S: [".####", "#....", "#....", ".###.", "....#", "....#", "####."]
+    S: [".####", "#....", "#....", ".###.", "....#", "....#", "####."],
+    M: ["#...#", "##.##", "#.#.#", "#.#.#", "#...#", "#...#", "#...#"], I: [".###.", "..#..", "..#..", "..#..", "..#..", "..#..", ".###."],
+    D: ["####.", "#...#", "#...#", "#...#", "#...#", "#...#", "####."], F: ["#####", "#....", "#....", "####.", "#....", "#....", "#...."],
+    C: [".###.", "#...#", "#....", "#....", "#....", "#...#", ".###."], G: [".###.", "#...#", "#....", "#.###", "#...#", "#...#", ".###."]
   };
   function worstElevatorHotel(snap) {
     const R = ROWS, W72 = 72, H = bdHash, A = bdArt;
@@ -4178,73 +4181,82 @@
     const BG = (room, x, y, id) => { room.backgroundBoard[y][x] = "wh_" + id; };
     
     // --- art helpers
-    const defsBg = {}, defsSkin = {};
+    const defsBg = {}, defsSkin = {}, defsAnim = {};
     const bgd = (k, fn) => { defsBg[k] = A(fn); };
     const skd = (k, fn) => { defsSkin[k] = A(fn); };
-    const GOLD = "#c9a24a", GOLD2 = "#8a6a2a";
-    // ===== Lobby art =====
-    const wpL = (x, y) => (x < 2 ? "#44222f" : "#3a1d2a");
+    const GOLD = "#e8b84a", GOLD2 = "#b8863a";
+    // sign plates: one tile per letter, three colour styles (g cream/red, b blue/white, y yellow/purple)
+    const SIGN = { g: ["#fff4d6", "#d6384a"], b: ["#3a86d6", "#ffffff"], y: ["#ffe066", "#7a2a8a"] };
+    for (const st in SIGN) for (const ch in HOTEL_FONT) bgd("s" + st + ch, (x, y) => { const row = HOTEL_FONT[ch][y - 1]; return (row && x >= 1 && x <= 5 && row[x - 1] === "#") ? SIGN[st][1] : SIGN[st][0]; });
+    for (const st in SIGN) bgd("s" + st + "_", () => SIGN[st][0]);
+    const sign = (room, x, y, text, st) => text.split("").forEach((c, i) => BG(room, x + i, y, "s" + st + (c === " " ? "_" : c)));
+    // ===== Lobby art (pink wallpaper, cream wainscot, daylight window) =====
+    const wpL = (x, y) => (x < 2 ? "#ffc9d8" : "#ffd6e0");
     bgd("wpL", wpL);
-    bgd("wpL2", (x, y) => ((x === 3 && y === 3) || (x === 4 && y === 4) || (x === 3 && y === 4) || (x === 4 && y === 3)) ? "#7a5a2a" : wpL(x, y));
-    const wainL = (x, y) => y === 0 ? "#9a6e3a" : y === 1 ? "#5a3a24" : (x === 0 || x === 7 || y === 7) ? "#241410" : (x === 1 || y === 2) ? "#4d3022" : (x === 6 || y === 6) ? "#2a170f" : "#3a2318";
-    bgd("wainL", (x, y) => y === 0 ? "#2e1b14" : wainL(x, y === 0 ? 2 : y));
-    bgd("railL", (x, y) => y === 0 ? "#9a6e3a" : y === 1 ? "#5a3a24" : "#2e1b14");
-    bgd("rugL", (x, y) => y >= 5 ? (y === 5 ? GOLD : (x % 4 === 1 ? GOLD2 : "#7a1f2a")) : wainL(x, y));
-    bgd("sconce", (x, y) => ((x === 3 || x === 4) && y >= 4 && y <= 5) ? "#ffd98a" : ((x === 3 || x === 4) && y === 6) ? GOLD : ((x >= 2 && x <= 5) && y >= 3 && y <= 6) ? "#6b4a3a" : wpL(x, y));
+    bgd("wpL2", (x, y) => ((x === 3 && y === 3) || (x === 4 && y === 4) || (x === 3 && y === 4) || (x === 4 && y === 3)) ? "#f2b84a" : wpL(x, y));
+    const wainL = (x, y) => y === 0 ? "#c98a4a" : y === 1 ? "#fff0d0" : (x === 0 || x === 7 || y === 7) ? "#d9a86a" : "#f7dfb0";
+    bgd("wainL", (x, y) => wainL(x, y));
+    bgd("railL", (x, y) => y === 0 ? "#c98a4a" : y === 1 ? "#fff0d0" : "#e8c690");
+    bgd("rugL", (x, y) => y >= 5 ? (y === 5 ? GOLD : (x % 4 === 1 ? "#ffd166" : "#ef6a8a")) : wainL(x, y));
+    bgd("sconce", (x, y) => ((x === 3 || x === 4) && y >= 4 && y <= 5) ? "#fff2a0" : ((x === 3 || x === 4) && y === 6) ? GOLD : ((x >= 2 && x <= 5) && y >= 3 && y <= 6) ? "#f2c8a0" : wpL(x, y));
     bgd("chain", (x, y) => (x === 3 || x === 4) ? GOLD2 : wpL(x, y));
-    bgd("chand", (x, y) => { if (y === 0 || y === 1) return (x === 3 || x === 4) ? GOLD2 : wpL(x, y); if (y === 2) return (x === 0 || x === 7 || x === 3 || x === 4) ? "#ffd166" : wpL(x, y); if (y === 3) return GOLD; if (y === 4) return (x % 2 === 0) ? "#bfe9ff" : wpL(x, y); return ((x === 2 || x === 5) && y === 5) ? "#bfe9ff" : wpL(x, y); });
-    bgd("plant", (x, y) => { if (y >= 5 && x >= 2 && x <= 5) return y === 5 ? "#9a5a34" : "#7a4020"; if (y >= 1 && y <= 4 && ((x + y) % 2 === 0 || x === 3 || x === 4) && x >= 1 && x <= 6) return (x + y) % 3 === 0 ? "#3f8f48" : "#2c6e36"; return wainL(x, y); });
-    bgd("winF", (x, y) => (x === 0 || y === 0 || x === 7 || y === 7) ? GOLD2 : (x === 1 || y === 1 || x === 6 || y === 6) ? GOLD : "#2a1a14");
-    bgd("winSky", (x, y) => (x === 2 && y === 3) || (x === 6 && y === 6) ? "#cfd8ff" : "#0b1030");
-    // letters (brass plate, gold text)
-    for (const ch in HOTEL_FONT) bgd("sg" + ch, (x, y) => { const row = HOTEL_FONT[ch][y - 1]; return (row && x >= 1 && x <= 5 && row[x - 1] === "#") ? "#f0cf6a" : "#16100c"; });
-    bgd("brassL", (x, y) => x === 7 ? "#6b5018" : x === 0 ? "#e8d27a" : (x === 2 || x === 3) ? "#d9b84e" : GOLD);
-    bgd("brassR", (x, y) => x === 0 ? "#6b5018" : x === 7 ? "#e8d27a" : (x === 4 || x === 5) ? "#d9b84e" : GOLD);
-    bgd("brassC", (x, y) => (x === 0 || x === 7) ? GOLD2 : ((x === 3 || x === 4) && y >= 2 && y <= 5) ? "#2fe06a" : "#241a10");
-    skd("marbleA", (x, y) => y === 0 ? "#efe7d6" : y === 7 ? "#a89e8a" : ((x * 3 + y * 5) % 7 === 0) ? "#a8a090" : "#d6ccb8");
-    skd("marbleB", (x, y) => y === 0 ? "#4a4a58" : y === 7 ? "#1a1a20" : ((x * 5 + y * 3) % 7 === 0) ? "#4a4a58" : "#2b2b33");
-    skd("wood", (x, y) => y === 0 ? "#7a5530" : y % 3 === 1 ? "#3a2216" : (H(x, y, 21) < 0.1 ? "#5a3a24" : "#4a2c1c"));
-    skd("deskTop", (x, y) => y === 0 ? "#e8c24a" : y === 1 ? "#9a6e3a" : (x % 4 === 0 ? "#2f1a0f" : "#4a2a18"));
-    skd("deskBody", (x, y) => ((x === 1 || x === 6) && y > 0 && y < 7) ? "#6b4a2c" : (x % 4 === 0 ? "#2f1a0f" : "#4a2a18"));
-    skd("shelf", (x, y) => y <= 1 ? "#8a6238" : ((x >= 1 && x <= 2 || x >= 5 && x <= 6) && y >= 3 && y <= 5) ? ((y === 5 && x % 4 === 1) ? "#e8e0d0" : "#1c0f08") : "#5a3a22");
-    // ===== Elevator (shaft) art =====
-    const shP = (x, y) => x === 0 ? "#222a33" : "#10151b";
-    bgd("shPlain", shP); bgd("shBrace", (x, y) => (x === y || x === 7 - y) ? "#1a2129" : shP(x, y));
-    bgd("shLamp", (x, y) => (x >= 3 && x <= 4 && y >= 3 && y <= 4) ? "#d9a441" : shP(x, y));
-    bgd("shMark", (x, y) => (x >= 2 && x <= 5 && y >= 2 && y <= 5) ? ((x === 3 || x === 4) && (y === 3 || y === 4) ? "#2b2010" : GOLD) : shP(x, y));
-    skd("steel", (x, y) => ((x === 1 || x === 6) && (y === 1 || y === 6)) ? "#9aa8b6" : (x === 0 || y === 0) ? "#2a3138" : (x === 7 || y === 7) ? "#37414a" : "#46515c");
-    skd("spring", (x, y) => ((x + y) % 4 === 0) ? "#6a7886" : (x === 0 || y === 0) ? "#2a3138" : "#3a4650");
-    // ===== Hallway art =====
-    const wpH = (x, y) => (x < 2 ? "#2b463e" : "#233a34");
+    bgd("chand", (x, y) => { if (y === 0 || y === 1) return (x === 3 || x === 4) ? GOLD2 : wpL(x, y); if (y === 2) return (x === 0 || x === 7 || x === 3 || x === 4) ? "#ffd166" : wpL(x, y); if (y === 3) return GOLD; if (y === 4) return (x % 2 === 0) ? "#ffffff" : wpL(x, y); return wpL(x, y); });
+    bgd("plant", (x, y) => { if (y >= 5 && x >= 2 && x <= 5) return y === 5 ? "#f0a060" : "#e08a4a"; if (y >= 1 && y <= 4 && ((x + y) % 2 === 0 || x === 3 || x === 4) && x >= 1 && x <= 6) return (x + y) % 3 === 0 ? "#5cc460" : "#3fa84a"; return wainL(x, y); });
+    bgd("winF", (x, y) => (x === 0 || y === 0 || x === 7 || y === 7) ? "#e8a84a" : (x === 1 || y === 1 || x === 6 || y === 6) ? "#fff0d0" : "#8fd8ff");
+    bgd("winSky", (x, y) => ((y === 3 || y === 4) && x >= 1 && x <= 5 && !(y === 3 && (x === 1 || x === 5))) ? "#ffffff" : (y === 7 ? "#7ccf6a" : "#8fd8ff"));
+    bgd("brassL", (x, y) => x === 7 ? "#b8863a" : x === 0 ? "#fff0a0" : (x === 2 || x === 3) ? "#f2d06a" : GOLD);
+    bgd("brassR", (x, y) => x === 0 ? "#b8863a" : x === 7 ? "#fff0a0" : (x === 4 || x === 5) ? "#f2d06a" : GOLD);
+    bgd("brassC", (x, y) => (x === 0 || x === 7) ? GOLD2 : ((x === 3 || x === 4) && y >= 2 && y <= 5) ? "#2fe06a" : "#5a6a7a");
+    skd("marbleA", (x, y) => y === 0 ? "#ffffff" : y === 7 ? "#d9cfae" : ((x * 3 + y * 5) % 7 === 0) ? "#f0e4c0" : "#fff4d6");
+    skd("marbleB", (x, y) => y === 0 ? "#c4ecfb" : y === 7 ? "#6aaed0" : ((x * 5 + y * 3) % 7 === 0) ? "#b4e4f6" : "#9ad6f0");
+    skd("wood", (x, y) => y === 0 ? "#f0c488" : y % 3 === 1 ? "#b27a40" : (H(x, y, 21) < 0.1 ? "#e0a868" : "#d9a066"));
+    skd("deskTop", (x, y) => y === 0 ? "#fff0a0" : y === 1 ? "#e8a84a" : (x % 4 === 0 ? "#e8903a" : "#f4a04a"));
+    skd("deskBody", (x, y) => ((x === 1 || x === 6) && y > 0 && y < 7) ? "#ffc070" : (x % 4 === 0 ? "#e8903a" : "#f4a04a"));
+    skd("shelf", (x, y) => y <= 1 ? "#f0c488" : ((x >= 1 && x <= 2 || x >= 5 && x <= 6) && y >= 3 && y <= 5) ? ((y === 5 && x % 4 === 1) ? "#ff7aa8" : "#8a5a30") : "#d9a066");
+    // ===== Elevator (shaft) art: light steel blue =====
+    const shP = (x, y) => x === 0 ? "#a9bdd0" : "#8fa6bd";
+    bgd("shPlain", shP); bgd("shBrace", (x, y) => (x === y || x === 7 - y) ? "#9db2c6" : shP(x, y));
+    bgd("shLamp", (x, y) => (x >= 3 && x <= 4 && y >= 3 && y <= 4) ? "#ffe08a" : shP(x, y));
+    bgd("shMark", (x, y) => (x >= 2 && x <= 5 && y >= 2 && y <= 5) ? ((x === 3 || x === 4) && (y === 3 || y === 4) ? "#fff2c0" : GOLD) : shP(x, y));
+    skd("steel", (x, y) => ((x === 1 || x === 6) && (y === 1 || y === 6)) ? "#f2f6fa" : (x === 0 || y === 0) ? "#dbe4ec" : (x === 7 || y === 7) ? "#8499ae" : "#c3d0dc");
+    skd("spring", (x, y) => ((x + y) % 4 === 0) ? "#ff9f5a" : (x === 0 || y === 0) ? "#ffe0a0" : "#ffcf8a");
+    // ===== Hallway art: mint wallpaper, bright carpet, a hole to the sunny outside =====
+    const wpH = (x, y) => (x < 2 ? "#bfe9d6" : "#c9f2df");
     bgd("wpH", wpH);
-    bgd("wpH2", (x, y) => ((x === 3 && y === 3) || (x === 4 && y === 4)) ? "#7a8a4a" : wpH(x, y));
-    bgd("wainH", (x, y) => y === 0 ? "#9a6e3a" : (x === 0 || y === 7) ? "#1a100c" : "#3a2a20");
-    bgd("lampH", (x, y) => (x >= 3 && x <= 4 && y >= 2 && y <= 4) ? "#ffd98a" : (x >= 2 && x <= 5 && y === 5) ? GOLD : (x >= 2 && x <= 5 && y === 1) ? GOLD : wpH(x, y));
-    bgd("picH", (x, y) => (x === 1 || x === 6 || y === 1 || y === 6) ? (x >= 1 && x <= 6 && y >= 1 && y <= 6 ? GOLD2 : wpH(x, y)) : (x >= 2 && x <= 5 && y >= 2 && y <= 5) ? ((x + y) % 3 === 0 ? "#6a8a5a" : "#3a5a8a") : wpH(x, y));
-    bgd("crown", (x, y) => y >= 5 ? "#6b4a2c" : y === 4 ? GOLD2 : wpH(x, y));
-    bgd("abyss", (x, y) => (x === 3 && H(0, y, 8) < 0.5) ? "#14101a" : "#07060a");
-    bgd("abyss2", (x, y) => (y === 3 || y === 4) && (x < 5) ? "#241a14" : (x === 6 && y > 4) ? "#14101a" : "#07060a");
-    bgd("abyssEdge", (x, y) => H(x, y, 9) < 0.25 ? "#3a3a40" : H(x, y, 10) < 0.3 ? "#1e1b22" : "#0d0c12");
-    skd("carpet", (x, y) => y === 0 ? "#9a2a3a" : ((x === 3 || x === 4) && (y === 3 || y === 4)) ? GOLD : (x % 4 === 0 && y > 1 ? "#5a1822" : "#6e1f2a"));
-    skd("carpetR", (x, y) => { const edge = 4 + Math.floor(H(0, y, 11) * 3); return x > edge ? "#07060a" : (y === 0 ? "#9a2a3a" : x === edge ? "#c9a24a" : "#6e1f2a"); });
-    skd("carpetL", (x, y) => { const edge = 3 - Math.floor(H(1, y, 12) * 3); return x < edge ? "#07060a" : (y === 0 ? "#9a2a3a" : "#6e1f2a"); });
-    skd("pit", (x, y) => { const j = (x * 7 + 3) % 5; if (y <= (j % 2) + 1 && H(x, y, 13) < 0.5) return "#4a3a2c"; if (y > 4 && H(x, y, 14) < 0.35) return "#3a2e24"; return "#07060a"; });
-    skd("pit2", (x, y) => { if (y > 3 && H(x, y, 15) < 0.4) return "#2a2018"; if (y >= 6 && x % 3 === 1) return "#3a2e24"; return "#07060a"; });
-    // ===== Penthouse art =====
-    const wpP = (x, y) => ((x + y) % 4 === 0 && x % 2 === 0) ? "#a8842a" : "#2b1a3a";
+    bgd("wpH2", (x, y) => ((x === 3 && y === 3) || (x === 4 && y === 4)) ? "#ffe08a" : wpH(x, y));
+    bgd("wainH", (x, y) => y === 0 ? "#c98a4a" : (x === 0 || y === 7) ? "#d9a86a" : "#fff0d0");
+    bgd("lampH", (x, y) => (x >= 3 && x <= 4 && y >= 2 && y <= 4) ? "#fff2a0" : (x >= 2 && x <= 5 && y === 5) ? GOLD : (x >= 2 && x <= 5 && y === 1) ? GOLD : wpH(x, y));
+    bgd("picH", (x, y) => (x === 1 || x === 6 || y === 1 || y === 6) ? (x >= 1 && x <= 6 && y >= 1 && y <= 6 ? GOLD : wpH(x, y)) : (x >= 2 && x <= 5 && y >= 2 && y <= 5) ? ((x + y) % 3 === 0 ? "#ff8aa8" : "#8ad0ff") : wpH(x, y));
+    bgd("crown", (x, y) => y >= 5 ? "#e0b080" : y === 4 ? GOLD : wpH(x, y));
+    const SKYC = ["#4fa8f0", "#6cbcf8", "#8cd0ff", "#a8dcff"];   // sky bands, top to bottom of the hole
+    SKYC.forEach((c, i) => bgd("sky" + i, () => c));
+    bgd("rim", (x, y) => H(x, y, 9) < 0.5 ? "#f4e6c8" : H(x, y, 10) < 0.4 ? "#d9c8a8" : SKYC[1]);
+    const puff = (x, y, half, sky) => { const cx = half === 0 ? 8 : -1, dx = x - cx, dy = y - 4; return (dx * dx / 30 + dy * dy / 6 <= 1) ? (dy >= 1 ? "#d4e8f8" : "#ffffff") : sky; };
+    bgd("cldL1", (x, y) => puff(x, y, 0, SKYC[1])); bgd("cldR1", (x, y) => puff(x, y, 1, SKYC[1]));
+    bgd("cldL3", (x, y) => puff(x, y, 0, SKYC[3])); bgd("cldR3", (x, y) => puff(x, y, 1, SKYC[3]));
+    // Superman cheat: a strip of Paint tiles that share one clock; each tile's frames show the part of a flying figure that is over it
+    const SM = ["...rr.....", "rrrrbbbbsk", ".rrybbbbss", "...bbbb...", "....rr.rr."], SMC = { r: "#e02a3a", b: "#2a5ad0", s: "#ffcf9a", k: "#2a1a10", y: "#ffe066" };
+    const SM_COLS = 7, SM_FR = 30, SM_W = SM_COLS * 8;
+    const smTile = (i, f) => { const sx = -10 + 3 * f; return A((x, y) => { const px = i * 8 + x - sx, py = y - 1; const row = SM[py]; const c = (px >= 0 && px < 10 && row) ? row[px] : "."; return c === "." ? SKYC[2] : SMC[c]; }); };
+    for (let i = 0; i < SM_COLS; i++) defsAnim["sm" + i] = Array.from({ length: SM_FR }, (_, f) => smTile(i, f));
+    skd("carpet", (x, y) => y === 0 ? "#ff9fb2" : ((x === 3 || x === 4) && (y === 3 || y === 4)) ? GOLD : (x % 4 === 0 && y > 1 ? "#e0607a" : "#f2788f"));
+    skd("carpetR", (x, y) => { const edge = 4 + Math.floor(H(0, y, 11) * 3); return x > edge ? null : (y === 0 ? "#ff9fb2" : x === edge ? "#e8b84a" : "#f2788f"); });
+    skd("carpetL", (x, y) => { const edge = 3 - Math.floor(H(1, y, 12) * 3); return x < edge ? null : (y === 0 ? "#ff9fb2" : "#f2788f"); });
+    // ===== Penthouse art: lavender, gold, a daytime skyline =====
+    const wpP = (x, y) => ((x + y) % 4 === 0 && x % 2 === 0) ? "#e8c060" : "#e6d0ff";
     bgd("wpP", wpP);
-    bgd("wainP", (x, y) => y === 0 ? GOLD : y === 1 ? "#5a3a2a" : (x === 0 || y === 7) ? "#0f0818" : "#1b1026");
-    bgd("rugP", (x, y) => y >= 5 ? (y === 5 ? GOLD : (x % 4 === 1 ? GOLD : "#7a2a6a")) : wpP(x, y));
+    bgd("wainP", (x, y) => y === 0 ? GOLD : y === 1 ? "#fff0d0" : (x === 0 || y === 7) ? "#9a78c8" : "#c8a8f0");
+    bgd("rugP", (x, y) => y >= 5 ? (y === 5 ? GOLD : (x % 4 === 1 ? GOLD : "#ff8ac8")) : wpP(x, y));
     bgd("chainP", (x, y) => (x === 3 || x === 4) ? GOLD : wpP(x, y));
-    bgd("chandP", (x, y) => { if (y === 0) return (x === 3 || x === 4) ? GOLD : wpP(x, y); if (y === 1 || y === 2) return (x === 0 || x === 7 || x === 3 || x === 4) ? "#ffd166" : wpP(x, y); if (y === 3) return GOLD; return (y === 4 && x % 2 === 0) ? "#bfe9ff" : ((y === 5 && (x === 2 || x === 5)) ? "#bfe9ff" : wpP(x, y)); });
-    bgd("wnSky", (x, y) => (x === 2 && y === 3) || (x === 6 && y === 6) ? "#cfd8ff" : "#0b1030");
-    bgd("wnBld", (x, y) => (((x === 2 || x === 3) && (y === 2 || y === 3)) || ((x === 5 || x === 6) && (y === 5 || y === 6))) ? "#e0b84a" : (x === 0 || x === 7) ? "#0f1428" : "#141a2e");
-    bgd("wnTop", (x, y) => y < 2 ? "#0b1030" : (x === 0 || x === 7) ? "#0f1428" : "#141a2e");
-    skd("goldMarble", (x, y) => y === 0 ? "#d4a93a" : y === 1 ? "#3a2a50" : ((x * 5 + y * 3) % 8 === 0) ? "#3a2a50" : "#1d1526");
-    skd("purple", (x, y) => (x === 0 || y === 0) ? GOLD : ((x === 3 || x === 4) && (y === 3 || y === 4)) ? GOLD2 : "#3a2250");
-    skd("pianoTop", (x, y) => y < 3 ? ((x % 2 === 0) ? "#e8e0d0" : "#0e0c12") : "#0e0c12");
-    skd("pianoBody", (x, y) => (x === 1 && y === 1) ? "#4a4a58" : "#0e0c12");
-    skd("velvet", (x, y) => ((x === 2 || x === 5) && y === 3) ? "#c0679a" : y === 0 ? "#8a2a62" : "#6a1f4a");
+    bgd("chandP", (x, y) => { if (y === 0) return (x === 3 || x === 4) ? GOLD : wpP(x, y); if (y === 1 || y === 2) return (x === 0 || x === 7 || x === 3 || x === 4) ? "#ffd166" : wpP(x, y); if (y === 3) return GOLD; return (y === 4 && x % 2 === 0) ? "#ffffff" : wpP(x, y); });
+    bgd("wnSky", (x, y) => ((y === 2 || y === 3) && x >= 1 && x <= 5 && !(y === 2 && (x === 1 || x === 5))) ? "#ffffff" : "#8fd8ff");
+    bgd("wnBld", (x, y) => (((x === 2 || x === 3) && (y === 2 || y === 3)) || ((x === 5 || x === 6) && (y === 5 || y === 6))) ? "#cfe8ff" : (x === 0 || x === 7) ? "#6a7aa8" : "#7a8cb8");
+    bgd("wnTop", (x, y) => y < 2 ? "#8fd8ff" : (x === 0 || x === 7) ? "#6a7aa8" : "#7a8cb8");
+    skd("goldMarble", (x, y) => y === 0 ? "#f0c860" : y === 1 ? "#d9a840" : ((x * 5 + y * 3) % 8 === 0) ? "#e8d090" : "#fff0c0");
+    skd("purple", (x, y) => (x === 0 || y === 0) ? GOLD : ((x === 3 || x === 4) && (y === 3 || y === 4)) ? GOLD2 : "#b48ae0");
+    skd("pianoTop", (x, y) => y < 3 ? ((x % 2 === 0) ? "#ffffff" : "#6a5a8a") : "#f4eefc");
+    skd("pianoBody", (x, y) => (x === 1 && y === 1) ? "#b8a8d8" : "#f4eefc");
+    skd("velvet", (x, y) => ((x === 2 || x === 5) && y === 3) ? "#ffb0cc" : y === 0 ? "#ff5a98" : "#ff7aa8");
     // ===== room construction =====
     const base = elev.actors.find(a => a.isPlayer);
     const mk = (id, defId, col, row, extra) => Object.assign(structuredClone(base), { id, defId, isPlayer: false, x: col * 32 + 5, y: row * 32 + 5, spawnX: col * 32 + 5, spawnY: row * 32 + 5, vx: 0, vy: 0, grounded: false, impactMag: 0, impactWobbleT: 0, carried: false, carrying: null, facingDir: 1 }, extra || {});
@@ -4271,8 +4283,13 @@
     elev.startPos = { x: 20 * 32 + 5, y: floorY };
     // --- Hallway: goal row -> Locked Door + Door
     hall.name = "The Hallway";
-    hall.board[1][20] = null; put(hall, 21, 1, "lockeddoor:none", "yellow"); put(hall, 22, 1, "door:none");
+    hall.board[1][20] = null; hall.board[1][21] = null; hall.board[1][22] = null;
+    hall.board[2][21] = null; hall.board[2][22] = null;                       // the old goal block comes down one row: the cannon shot peaks on row 1.3 and used to hit the door at its apex
+    rect(hall, 20, 3, 22, 3, "solid:none");                                    // landing ledge beside the locked door
+    rect(hall, 21, 1, 22, 1, "solid:none");                                    // door frame: the shot can't clear the locked door at any frame rate
+    put(hall, 21, 2, "lockeddoor:none", "yellow"); put(hall, 22, 2, "door:none");
     hall.startPos = { x: 1 * 32 + 5, y: floorY };
+    for (let x = 7; x <= 18; x++) put(hall, x, 17, "none:lethal");   // the open floor: falling costs a life
     // --- Penthouse
     const pent = newRoom(4, "The Penthouse");
     shell(pent);
@@ -4294,32 +4311,41 @@
     dress(lobby, (x, y) => {
       if (y >= 14) return x >= 2 && x <= 11 && y === 16 ? "rugL" : "wainL";
       if (y === 13) return "railL";
-      return "wpL";
+      return H(x, y, 17) < 0.1 ? "wpL2" : "wpL";
     }, (x, y) => y === 17 ? ((x + (y)) % 2 ? "marbleA" : "marbleB") : (x >= 12 && x <= 14 && y >= 15) ? (y === 15 ? "deskTop" : "deskBody") : ((y === 13 || y === 11 || y === 9) && x > 0 && x < 19) ? "shelf" : "wood");
     const lb = (x, y, id) => BG(lobby, x, y, id);
-    lb(11, 1, "chain"); lb(11, 2, "chand"); lb(6, 16, "plant"); lb(18, 16, "plant");
-    lb(10, 7, "sconce"); lb(13, 5, "sconce"); lb(4, 6, "sconce");
+    lb(3, 1, "chain"); lb(3, 2, "chand"); lb(6, 16, "plant"); lb(18, 16, "plant");
+    lb(10, 7, "sconce"); lb(13, 7, "sconce"); lb(4, 6, "sconce");
     for (let y = 3; y <= 8; y++) for (let x = 15; x <= 20; x++) lb(x, y, (x === 15 || x === 20 || y === 3 || y === 8 || y === 6) ? "winF" : "winSky");
-    "LOBBY".split("").forEach((c, i) => lb(9 + i, 4, "sg" + c));
-    "ELEVATOR".split("").forEach((c, i) => lb(15 + i, 10, "sg" + c));
+    sign(lobby, 6, 2, "SMOLIDAY INN", "y");
+    sign(lobby, 5, 5, "NO REFUNDS", "g");
+    sign(lobby, 15, 10, "ELEVATOR", "b");
     for (let y = 12; y <= 16; y++) { lb(20, y, "brassL"); lb(21, y, "brassR"); lb(22, y, "brassC"); }
     // Elevator
     dress(elev, (x, y) => (x === 1 && (y % 4 === 2)) ? "shMark" : (y % 4 === 3) ? "shBrace" : (H(x, y, 5) < 0.03) ? "shLamp" : "shPlain",
       (x, y, k) => k.endsWith(":bouncy") ? "spring" : (k === "solid:none" ? "steel" : null));
-    // Hallway: wallpaper, torn floor, a big hole
-    const hw = (y) => 2.6 + (y - 9) * 0.9;
-    const inHole = (x, y) => y >= 9 && Math.abs(x - 12 + (H(x, y, 3) - 0.5) * 1.4) <= hw(y) && x > 1 && x < 22;
+    // Hallway: wallpaper, torn floor, a big hole that looks outside (sunny sky, clouds, a flying figure)
+    const hw = (y) => 2 + (y - 9) * 0.55;
+    const inHole = (x, y) => y >= 9 && y <= 16 && Math.abs(x - 12 + (H(x, y, 3) - 0.5) * 1.0) <= hw(y) && x > 1 && x < 22;
+    const band = (y) => y <= 10 ? 0 : y <= 12 ? 1 : y <= 14 ? 2 : 3;
     dress(hall, (x, y) => {
       if (y === 1) return "crown";
-      if (inHole(x, y)) { const edge = !inHole(x - 1, y) || !inHole(x + 1, y) || !inHole(x, y - 1); return edge ? "abyssEdge" : (H(x, y, 4) < 0.18 ? "abyss2" : "abyss"); }
-      if (y >= 14) return y === 14 ? "wainH" : "wainH";
+      if (y === 17 && x >= 7 && x <= 18) return "sky3";
+      if (y === 13 && x >= 9 && x <= 15) return "sm" + (x - 9);
+      if (y === 11 && (x === 10 || x === 11)) return x === 10 ? "cldL1" : "cldR1";
+      if (y === 16 && (x === 13 || x === 14)) return x === 13 ? "cldL3" : "cldR3";
+      if (inHole(x, y)) { const edge = !inHole(x - 1, y) || !inHole(x + 1, y) || !inHole(x, y - 1); return edge ? "rim" : "sky" + band(y); }
+      if (y >= 14) return "wainH";
       if (y === 4 && (x === 6 || x === 12 || x === 18)) return "lampH";
       if (y === 3 && (x === 9 || x === 15)) return "picH";
       return H(x, y, 6) < 0.12 ? "wpH2" : "wpH";
     }, (x, y, k) => {
-      if (y === 17) { if (x <= 3 || x >= 20) return x === 20 ? "carpetL" : "carpet"; if (x === 4) return "carpetR"; return (x === 19) ? "carpetL" : (x % 2 ? "pit" : "pit2"); }
+      if (y === 17) return (x <= 3 || x >= 19) ? (x === 19 ? "carpetL" : "carpet") : (x === 6 ? "carpetR" : "carpet");
       return k === "solid:none" ? "wood" : null;
     });
+    for (let x = 7; x <= 18; x++) SKIN(hall, x, 17, "void");
+    sign(hall, 8, 6, "NO DIVING", "y");
+    sign(hall, 11, 8, "POOL", "b");
     // Penthouse
     dress(pent, (x, y) => {
       if (x >= 7 && x <= 16 && y >= 3 && y <= 10) {
@@ -4332,16 +4358,19 @@
       if (y === 13) return "wainP"; if (y > 13) return y === 16 && x >= 3 && x <= 20 ? "rugP" : "wainP";
       return "wpP";
     }, (x, y, k) => y === 17 ? "goldMarble" : (x >= 12 && x <= 15 && y >= 15) ? (y === 15 ? "pianoTop" : "pianoBody") : (x >= 7 && x <= 9 && y === 16) ? "velvet" : "purple");
-    "PENTHOUSE".split("").forEach((c, i) => BG(pent, 7 + i, 2, "sg" + c));
+    sign(pent, 7, 2, "PENTHOUSE", "y");
+    sign(pent, 7, 11, "TOO FANCY", "b");
     // register defs
     for (const k in defsBg) snap.backgroundTileDefs["wh_" + k] = { art: defsBg[k], name: "hotel " + k, hidden: true };
+    for (const k in defsAnim) snap.backgroundTileDefs["wh_" + k] = { art: defsAnim[k][0], frames: defsAnim[k], frameMs: 150, name: "hotel " + k, hidden: true };
+    snap.groundTileDefs["wh_void"] = { name: "hotel void", frames: [Array(64).fill(null)], frameMs: 0, geometry: "none", modifier: "lethal" };
     for (const k in defsSkin) snap.groundTileDefs["wh_" + k] = { name: "hotel " + k, frames: [defsSkin[k]], frameMs: 0, geometry: "solid", modifier: "none" };
     // rooms, links, ids
     snap.rooms = [lobby, elev, hall, pent];
     snap.currentRoomId = 3; snap.playerRoomId = 3; snap.nextRoomId = 5; snap.nextActorInstId = 600;
     Object.assign(snap.doorLinks, {
       "3:22,16": { toRoomId: 1, toX: 20, toY: 16 }, "1:21,16": { toRoomId: 3, toX: 21, toY: 16 },
-      "2:22,1": { toRoomId: 4, toX: 2, toY: 16 }, "4:1,16": { toRoomId: 2, toX: 21, toY: 1 }
+      "2:22,2": { toRoomId: 4, toX: 2, toY: 16 }, "4:1,16": { toRoomId: 2, toX: 21, toY: 2 }
     });
   }
   function buildWorstElevatorGame() {
