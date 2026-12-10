@@ -2088,6 +2088,7 @@
   let brandSoundOn = false;   // preview only: the landing sound toggle (off by default; Chrome needs a click before audio can start)
   const APP_NAME = "TinyGameMaker"; // the one name constant (see also the static <head> tags)
   let keyHintFirstKeyAt = null, keyHintCacheAt = -1e9, keyHintCacheText = "", keyHintAnyKey = false; // Play key-hint pill (drawKeyHint): fades a few seconds after the first key, stays out for the session
+  let windStreak = null; // transient Play-mode wind streak particles (see tickWindStreaks)
   let cloudDriftT0 = 0; // gameNow() when the current Play session began (clouds drift from here)
   let tickFrameCounter = 0; // counts tick() calls (used to tell "this frame" apart; never saved)
   let playReadyUntil = null; // null = not in a Ready pause; otherwise a gameNow() timestamp
@@ -2367,7 +2368,7 @@
   // snapshot rather than the just-played (and possibly mid-game-over) live state, so repeated
   // "try again" clicks always restart from the true original build, not accumulated play state.
   function clearTransientRuntimeState() {
-    animState = {}; tileAnimState = {}; fxGhosts = []; fxPuffs = []; bigHitTimes = []; shakeAt = -1e9; actorContactCooldown = {}; dragContactCooldown = {};
+    windStreak = null; animState = {}; tileAnimState = {}; fxGhosts = []; fxPuffs = []; bigHitTimes = []; shakeAt = -1e9; actorContactCooldown = {}; dragContactCooldown = {};
     digProgress = {}; bombArmed = {}; roomTransition = null; plateChannelsActive = {}; trapTimers = {};
     spawnerRuntime = {}; channelStateSince = {};
     switchTouchedCells = {};
@@ -10595,6 +10596,7 @@
     // rider re-applied the crate's own shove delta to the player, so pushing a crate south ran
     // ~1.5x speed in an alternating 2x/1x stutter (pushing north was clean, since the player is
     // then below the crate, not "on" it).
+    tickWindStreaks(dt);
     tickMovers(dt);
     const rideLinks = [];
     for (const platform of (gravityOn() ? snapshot : [])) {
@@ -12663,6 +12665,95 @@
     ctx.restore();
   }
 
+  // Play-mode look for open-air wind: soft streaks that follow a smooth flow field instead of a flat
+  // wash with static arrows, so a turn (up -> right) curves like real air. Build keeps the explicit
+  // arrows. Drawing only: the push itself is still windAccelFor per tile. State lives in windStreak
+  // (transient, seeded generator so it never touches Math.random), stepped from tick() on the game
+  // clock so Pause freezes it; reduced motion falls back to the arrows.
+  function windStreaksOn() { return appMode === "play" && !reducedMotion(); }
+  function windCellDir(b, x, y) {
+    const row = b[y]; if (!row) return null;
+    const s = row[x]; if (typeof s !== "string") return null;
+    const i = s.indexOf(":");
+    if (i < 0 || s.slice(0, i) !== "none") return null;
+    return WIND_DIRECTIONS[s.slice(i + 1)] || null;
+  }
+  function windRand() {
+    let t = (windStreak.seed += 0x6D2B79F5);
+    t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+  // Blend the four nearest tile centres' directions: the direction is the normalised sum (so it
+  // bends through a corner), cov = how much of the point is open-air wind (fades at the region edge),
+  // pure = how well the neighbours agree (dim where winds fight).
+  function windFieldAt(b, px, py) {
+    const fx = px / TILE - 0.5, fy = py / TILE - 0.5, i = Math.floor(fx), j = Math.floor(fy), ux = fx - i, uy = fy - j;
+    let vx = 0, vy = 0, cov = 0;
+    for (let dj = 0; dj < 2; dj++) for (let di = 0; di < 2; di++) {
+      const d = windCellDir(b, i + di, j + dj); if (!d) continue;
+      const w = (di ? ux : 1 - ux) * (dj ? uy : 1 - uy);
+      vx += d.x * w; vy += d.y * w; cov += w;
+    }
+    const m = Math.hypot(vx, vy);
+    return { dx: m > 1e-4 ? vx / m : 0, dy: m > 1e-4 ? vy / m : 0, cov: Math.min(1, cov), pure: cov > 1e-6 ? m / cov : 0 };
+  }
+  function windSpawn(p, randomAge) {
+    const cells = windStreak.cells;
+    const c = cells[Math.floor(windRand() * cells.length)];
+    p.x = (c[0] + windRand()) * TILE; p.y = (c[1] + windRand()) * TILE;
+    p.trail = [[p.x, p.y]]; p.life = 1.4 + windRand() * 1.8; p.age = randomAge ? windRand() * p.life : 0; p.run = 1;
+  }
+  function tickWindStreaks(dt) {
+    if (!windStreaksOn() || !(dt > 0)) return;
+    if (!windStreak || windStreak.room !== currentRoomId) windStreak = { room: currentRoomId, parts: [], cells: [], cellsT: -1e9, seed: 12345 + (currentRoomId | 0) * 7919, fresh: true };
+    const W = windStreak, now = gameNow();
+    if (now - W.cellsT >= 250) {
+      W.cells = []; W.cellsT = now;
+      const cols = roomCols();
+      for (let y = 0; y < ROWS; y++) for (let x = 0; x < cols; x++) if (windCellDir(board, x, y)) W.cells.push([x, y]);
+    }
+    if (!W.cells.length) { W.parts.length = 0; return; }
+    const step = h => {
+      const target = Math.min(400, Math.round(W.cells.length * 1.1));
+      while (W.parts.length < target) { const p = {}; windSpawn(p, true); W.parts.push(p); }
+      W.parts.length = Math.min(W.parts.length, target);
+      for (const p of W.parts) {
+        const f = windFieldAt(board, p.x, p.y); p.age += h;
+        if (f.cov < 0.2 || p.age > p.life) { windSpawn(p, false); continue; }
+        p.run = Math.min(6, windRunLength(Math.floor(p.x / TILE), Math.floor(p.y / TILE)) || 1);
+        const sp = (50 + p.run * 28) * Math.min(1, f.pure + 0.2);
+        p.x += f.dx * sp * h; p.y += f.dy * sp * h; p.trail.push([p.x, p.y]);
+        const maxL = 12 + p.run * 5; let L = 0;
+        for (let k = p.trail.length - 1; k > 0; k--) {
+          L += Math.hypot(p.trail[k][0] - p.trail[k - 1][0], p.trail[k][1] - p.trail[k - 1][1]);
+          if (L > maxL) { p.trail.splice(0, k - 1); break; }
+        }
+      }
+    };
+    if (W.fresh) { W.fresh = false; for (let i = 0; i < 120; i++) step(1 / 60); }
+    step(Math.min(dt, 0.05));
+  }
+  function drawWindStreaks(ctx, b, viewOffsetPx) {
+    if (!windStreaksOn() || !windStreak || b !== board) return;
+    const sm = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
+    ctx.save(); ctx.lineWidth = 2; ctx.lineCap = "butt";
+    for (const p of windStreak.parts) {
+      const tr = p.trail; if (tr.length < 2) continue;
+      const env = Math.pow(Math.sin(Math.PI * Math.min(1, p.age / p.life)), 1.5);
+      if (env < 0.02) continue;
+      const peak = 0.17 + 0.04 * Math.min(p.run, 3);
+      for (let k = 1; k < tr.length; k++) {
+        const prof = Math.sin(Math.PI * (k - 0.5) / (tr.length - 1));
+        const f = windFieldAt(b, (tr[k][0] + tr[k - 1][0]) / 2, (tr[k][1] + tr[k - 1][1]) / 2);
+        const al = peak * env * prof * sm((f.cov - 0.15) / 0.7) * (0.35 + 0.65 * f.pure);
+        if (al < 0.01) continue;
+        ctx.strokeStyle = "rgba(235,252,255," + al.toFixed(3) + ")";
+        ctx.beginPath(); ctx.moveTo(tr[k - 1][0] - viewOffsetPx, tr[k - 1][1]); ctx.lineTo(tr[k][0] - viewOffsetPx, tr[k][1]); ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
   // The frame a named Ground/Lethal skin should show right now — the last frame for a static
   // (length-1) skin, or a wall-clock cycle through all of them for an animated one like lava/fire.
   // A Paint (background) tile is normally one still picture; one that also carries `frames` +
@@ -12795,6 +12886,7 @@
         }
         return;
       }
+      if (windDir && windStreaksOn()) return; // Play: streaks (drawWindStreaks) replace the wash and arrow
       if (tile.modifier !== "none") {
         ctx.save();
         ctx.globalAlpha = 0.4;
@@ -13205,6 +13297,7 @@
       }
     }
 
+    drawWindStreaks(ctx, boardArg, viewOffsetPx);
     drawFanStream(ctx, boardArg, viewOffsetPx, isLive);
 
     // v2.40: the grid overlay now scrolls with the board (same screenX formula as the tiles above)
@@ -17462,7 +17555,7 @@
       overlappedCells, cellsUnderneath, isHopperDef, hopSteerDir, hopUpdate, hopBounceSteer, hopScale, goalFlagArts, drawGoalFlag, drawCannonSmoke, drawMagnetField, beginTrampolineIdle, tileSquashAt, tileSquashHit, tileSquashUnder, frictionMultiplierFor, applyAxisFriction, windAt, windRunLength, windAccelFor,
       checkWhooshSurface, fanAccelFor, radialForceAccelFor, magnetActiveAt, magnetHoldsActor, isStuckToSticky, isOnStickyGround,
       resolveAxis, capBounceSpeed, applyBouncyWallKick, actorBlockedByTiles, actorBlockedByOtherPushables, shovePushables, triggerImpact, impactWobbleValue, gameplayTileAt,
-      currentSkinFrame, currentBackgroundArt, cloudDriftOffset, drawCloudOverlays, idleLifeFor, drawArtStretched, drawSparkle,
+      currentSkinFrame, currentBackgroundArt, cloudDriftOffset, drawCloudOverlays, windStreaksOn, windCellDir, windRand, windFieldAt, windSpawn, tickWindStreaks, drawWindStreaks, idleLifeFor, drawArtStretched, drawSparkle,
       clearAllRoomActors, clearAllEnemyCount, clearAllIsRule, checkClearAllWin, countCollectibles, gameHasGoalTile, starActive, takePlayerHit, collectPowerup, shadeHex, tintedKeyArt,
       roundComplete, maybeRoundCompleteFromCollectibles, resolveActorContact,
       reflectActorsApart, exchangeAlong, actorMass, pushApart, triggerHazard, triggerLethalHazard, triggerBouncyLaunch, triggerTrap,
@@ -17742,6 +17835,7 @@
   let playSessionEnded = null;
   let endShownAt = null;
   let cloudDriftT0 = 0;
+  let windStreak = null;
   let tickFrameCounter = 0;
   let playReadyUntil = null;
   let keyHintFirstKeyAt = null, keyHintCacheAt = -1e9, keyHintCacheText = "", keyHintAnyKey = false;
@@ -17790,7 +17884,7 @@
     rooms = JSON.parse(JSON.stringify(initialGameData.rooms));
     doorLinks = JSON.parse(JSON.stringify(initialGameData.doorLinks));
     spawnerContents = JSON.parse(JSON.stringify(initialGameData.spawnerContents));
-    spawnerRuntime = {};
+    spawnerRuntime = {}; windStreak = null;
     switchChannels = JSON.parse(JSON.stringify(initialGameData.switchChannels));
     plateChannelsActive = {}; channelStateSince = {}; trapTimers = {};
     switchTouchedCells = {}; gravRandomCount = 0;

@@ -6401,6 +6401,10 @@ A "keep progress on death" rule for rooms with "stays gone" enemies (dead enemie
 - **Ideas not built** (puzzle or escape additions, for the user to choose): lure the monster into the start-room flames (fire sends a "comes back" character home, which already works), the green plate plus gates form a kiting loop when held open, a re-sealable monster cage.
 - Checked: loads and plays with no errors; a crate on the blue plate opens the blue gates. Not played through; not looked at in other viewport sizes.
 
+## Wind looks like moving air in Play (Build keeps the arrows)
+
+In Play (and exports), open-air wind (`none:wind-*`) no longer draws the flat teal wash and static chevrons. `tickWindStreaks(dt)` (from `tick()`, game clock, so Pause freezes it) moves seeded particles along a smooth flow field (`windFieldAt`: the four nearest tile centres' directions blended, so an up-to-right corner curves); `drawWindStreaks` draws each as a short fading trail (peak alpha 0.17 to 0.29, each fades in and out on its own timing, edges fade where coverage ends, dim where winds oppose). Longer same-direction runs are faster and brighter (`windRunLength`), matching the cumulative-wind rule. Drawing only: the push is still `windAccelFor`. Belts (`solid:wind-*`) are unchanged. Own seeded generator (never `Math.random`), so other behavior and every sample stay frame-identical (`gravdir.test.js` 91/0). Reduced motion falls back to the arrows. State `windStreak` is transient (reset in `clearTransientRuntimeState` and `restartStandaloneGame`); the functions are in `runtimeFunctions`; an export was played with zero errors. Not done: cost on a Chromebook was not measured; not judged on a real display.
+
 ## Git / commit conventions
 
 - One file changes almost every commit: `index.html`. Commit messages so
