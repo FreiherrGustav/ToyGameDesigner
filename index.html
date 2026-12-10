@@ -8079,7 +8079,12 @@
   // ============== Reaction table (physics terms) ==============
   function countCollectibles() {
     // Heart/Key/Star share the collectible temperament but are power-ups, never part of "all collected".
-    return actors.filter(a => { const d = actorDefs[a.defId]; return d && d.temperament === "collectible" && !POWERUP_DEF_IDS.includes(a.defId); }).length;
+    // Game-wide (every room), like the goal-tile rule just below: in a multi-room game the last collectible of one
+    // room (e.g. the idol in the Monster's Lair) must not end a game whose other rooms still hold loot. Single-room
+    // games count exactly what they always did.
+    let n = 0;
+    for (const r of rooms) for (const a of clearAllRoomActors(r)) { const d = actorDefs[a.defId]; if (d && d.temperament === "collectible" && !POWERUP_DEF_IDS.includes(a.defId)) n++; }
+    return n;
   }
   // Game-wide, not per-room: today every room's win condition doubles as the game's win (see
   // roundComplete), so a goal-less side room must not be able to end a game whose real win is a

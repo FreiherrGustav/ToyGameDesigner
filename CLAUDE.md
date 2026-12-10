@@ -6433,6 +6433,36 @@ Follow-up to the hotel makeover. Presentation plus one level fix, all inside `wo
 Lessons found by tracing: a key held across a flip keeps pushing, so a hero lands far from where a flip happened (Room 2's door, Room 5's first Button needed run-up); the key mapping flips with gravity (Left key walks screen-right on a ceiling).
 **Verified**: scripted bot (`/tmp`, not committed) wins start to finish at 30/60/90/144 fps with 3 lives kept; ceiling gap jump window about 1.4 tiles of takeoff, wall gap about 2 tiles; Dice Room solved from 16 different random-counter starts (never stuck); 15 minutes of random-input fuzz across all rooms and three frame rates: no off-board, no NaN, never an accidental win; exported game plays, hero upside down on the ceiling; every older sample frame-identical (`gravdir.test.js` 91/0). Not done: a human playtest, Firefox.
 
+## "The Monster's Lair": a new first room for the Den, with an idol-and-weight puzzle (examples/monsters-den-lair.json)
+
+`LAIR=1 node tests/den.makeover.gen.js` builds `examples/monsters-den-lair.json` = the Den makeover plus a new FIRST room, "The Monster's Lair"
+(`tests/den.lair.part.js`, called by the makeover generator). **The built-in Monster's Den sample is NOT changed** (same as the makeover: load the example to
+try it; embedding it as `MONSTERS_DEN_PROJECT` is a later decision). The Den's own gameplay layers are untouched except: its player actor moved to the Lair,
+and a door tile at Den (2,1) (top of the flame start corridor), linked both ways to the Lair's door at (22,14) (arrivals one cell inside). Hero starts in the Lair.
+
+**Room**: gravity on, fixed camera, 24x18, dungeon look from the makeover (dim brick back wall, torches, two carved pillars, yellow pads and runes; a monster-face
+wall over a low tunnel with glowing eyes and teeth). Left to right: entry ledge with two crates ("sandbags") -> a 4-tile **plank bridge** (`solid:trap` planks,
+crumble about 0.35 s after a step, spikes below: run across or jump it; stopping on it costs a life) -> a **weight pad** (two yellow plates, x 11-12) with a
+one-tile step after it -> the **tunnel** (x 15-17, row 14, solid above to the ceiling so it cannot be jumped over) holding the **golden idol** on a yellow plate ->
+a full-height yellow **Gate** (x 19) -> the exit door. **Puzzle (Indiana Jones idol swap, existing pieces only):** the idol on its plate weighs the channel on, which
+keeps the Gate open; walking through the tunnel takes the idol (no way round), which drops the plate and slams the Gate unless something else weighs the yellow channel:
+carry a crate across the bridge (E), set it on the weight pad, then take the idol. The step after the pad stops a shoved crate on the pad (without it the hero pushes the
+crate off). Mistake path is recoverable: taking the idol with nothing on the pad seals the hero in, who walks back, jumps the 4-tile gap, fetches a crate and drops it on the pad;
+the Gate reopens. Both crates lost to the spikes = restart (the Play restart / death reset is the last resort, as elsewhere). The idol (`colIdol`, a custom collectible) is
+ordinary loot, so winning the Den also needs it.
+
+**Engine change (flagged): the collection win is game-wide.** `countCollectibles()` used to count only the hot room, so in a multi-room game with no goal tile the last
+collectible of ANY room won the whole game (taking the idol ended the game at once). It now counts every room (`clearAllRoomActors`), like `gameHasGoalTile`. Single-room games are
+unchanged; audited every sample and every Surprise design: the only multi-room games with ordinary collectibles (Cloud Hopper, Worst Elevator, Tilt Tower, Tunnel Trouble) all have a goal
+tile, so none changes; `gravdir.test.js` against the previous build 91/91 (every sample frame-identical).
+
+**Trap found building it**: cloning an actor from a saved project's JSON can carry `stickyReleaseT: null`, which the engine reads as "just touched sticky" and switches gravity off for that actor
+(the new hero hung in the air and could not move). The part file builds actors with the engine's own default fields instead (`mk`); do the same for any generated gravity room.
+
+Verified with a key-driven bot (real key events, hook-injected copy): the swap route reaches the Den at 30, 60 and 144 fps with 3 lives and the Gate open; the no-swap route seals the hero,
+the recovery reopens the Gate and reaches the Den; running across the bridge is safe, stopping on it drops into the spikes (a life). Not done: a human playtest, the Den's own puzzle was not re-run end to end,
+an exported-game playthrough, Firefox.
+
 ## Git / commit conventions
 
 - One file changes almost every commit: `index.html`. Commit messages so

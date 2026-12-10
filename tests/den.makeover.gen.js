@@ -2,7 +2,8 @@
 // (MONSTERS_DEN_PROJECT in index.html). Gameplay layers (tiles, colors, actors, channels) are copied untouched;
 // only the Paint layer, the ground-skin layer and the defs for them are rewritten.  node tests/den.makeover.gen.js [out.json]
 const fs = require("fs"), path = require("path");
-const out = process.argv[2] || path.join(__dirname, "..", "examples", "monsters-den-makeover.json");
+const LAIR = !!process.env.LAIR; // LAIR=1 also adds the new first room (the Monster's Lair entrance) and writes examples/monsters-den-lair.json
+const out = process.argv[2] || path.join(__dirname, "..", "examples", LAIR ? "monsters-den-lair.json" : "monsters-den-makeover.json");
 const src = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
 const k = "const MONSTERS_DEN_PROJECT = ", i0 = src.indexOf(k) + k.length;
 let d = 0, j = i0; for (; j < src.length; j++) { const c = src[j]; if (c === "{") d++; else if (c === "}") { d--; if (d === 0) break; } }
@@ -211,5 +212,6 @@ Object.assign(Q.backgroundTileDefs, bgDefs);
 Object.assign(Q.groundTileDefs, gnDefs);
 ["mdw_stone_0", "mdw_warm_0", "mdtorch_stone"].forEach(id => { if (gnDefs[id] && !Q.groundSlotIds.includes(id)) Q.groundSlotIds.push(id); });
 room.name = "The Monster's Den";
+if (LAIR) require("./den.lair.part.js")({ Q, R, hash, rnd, mix, px, floorTile, wallTile, torchFrames, bonesWall, goldWall, padTile, runeTile, CH, FLOOR, WALL, bgDefs, gnDefs });
 fs.writeFileSync(out, JSON.stringify({ format: "toygamedesigner-project", version: 1, data: Q }));
 console.log("wrote", out, "bg defs", Object.keys(bgDefs).length, "ground defs", Object.keys(gnDefs).length);
