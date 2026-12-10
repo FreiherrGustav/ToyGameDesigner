@@ -12440,6 +12440,129 @@
     ctx.fillStyle = "#e53935"; ctx.fillRect(19, 2, 1, 4); ctx.fillRect(20, 2, 3, 2);
   }
 
+  // ============== "Tilt Tower": five rooms where gravity flips are the whole game ==============
+  // Existing pieces only: uncolored Buttons set to a gravity direction (up/down/left/right/random), a plate and Gate, a crate, lava, doors, a flag.
+  // Every room has a "put it back" Button on the surface you can land on, so a flip never strands you. Doors are one-way (forward only).
+  // Walking tip that falls out of the control rule (keys are relative to the character): holding Right keeps you walking clockwise
+  // round the room (floor, right wall, ceiling, left wall) in Room 2.
+  const TT_THEMES = [
+    { bg: ["#bfe9f5", "#b2e2f0"], wall: ["#2f7f9a", "#3f9bba", "#1f5a70"], ink: "#1f5a70" },
+    { bg: ["#dccbff", "#d2bfff"], wall: ["#6a4fc0", "#8a70e0", "#4a3496"], ink: "#4a3496" },
+    { bg: ["#ffe0b8", "#fcd6a8"], wall: ["#c0702a", "#e08c44", "#8a4c18"], ink: "#8a4c18" },
+    { bg: ["#ffc8e4", "#fcbcdc"], wall: ["#c0407a", "#e0609a", "#8a2858"], ink: "#8a2858" },
+    { bg: ["#fff0b0", "#fae6a0"], wall: ["#b08a10", "#d8ae28", "#7a5e08"], ink: "#7a5e08" }
+  ];
+  function buildTiltTowerGame() {
+    ensureSkyBackdropDefs();
+    actorDefs[findDefaultActorDef("wanderer")].lethal = false;
+    TT_THEMES.forEach((th, i) => {
+      backgroundTileDefs["ttb" + i + "a"] = { art: bdArt((x, y) => (y === 7 || (x === (y < 4 ? 3 : 7) && y !== 7)) ? th.bg[1] : th.bg[0]), name: "tower " + i, hidden: true };
+      backgroundTileDefs["ttb" + i + "b"] = { art: bdArt((x, y) => (y === 7 || (x === (y < 4 ? 7 : 3) && y !== 7)) ? th.bg[1] : th.bg[0]), name: "tower " + i, hidden: true };
+      groundTileDefs["ttw" + i] = { name: "tower wall", frames: [bdArt((x, y) => y === 0 ? th.wall[1] : y === 7 ? th.wall[2] : ((x === 1 || x === 6) && (y === 2 || y === 5)) ? th.wall[1] : (x === 7 ? th.wall[2] : th.wall[0]))], frameMs: 0, geometry: "solid", modifier: "none" };
+      for (const ch in HOTEL_FONT) backgroundTileDefs["tts" + i + ch] = { art: bdArt((x, y) => { const row = HOTEL_FONT[ch][y - 1]; return (row && x >= 1 && x <= 5 && row[x - 1] === "#") ? th.ink : "#fffaf0"; }), name: "sign", hidden: true };
+      backgroundTileDefs["tts" + i + "_"] = { art: bdArt(() => "#fffaf0"), name: "sign", hidden: true };
+    });
+    let TH = 0;
+    const solid = (x, y) => { board[y][x] = gameplayKey("solid", "none"); };
+    const rect = (x0, y0, x1, y1) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) solid(x, y); };
+    const room = (name, dir, th) => {
+      const r = createEmptyRoom(name);
+      r.gravityEnabled = true; r.gravityDir = dir; r.gravButtons = {};
+      rooms.push(r); activateRoom(r.id); TH = th;
+      rect(0, 0, 23, 0); rect(0, 17, 23, 17); rect(0, 0, 0, 17); rect(23, 0, 23, 17);
+      return r;
+    };
+    const btn = (r, x, y, opt) => { board[y][x] = gameplayKey("pushbutton", "none"); r.gravButtons[x + "," + y] = opt; };
+    const lava = (x, y) => { board[y][x] = gameplayKey("none", "lethal"); groundSkinBoard[y][x] = "lthLava"; groundSkinRotationBoard[y][x] = 0; };
+    const door = (x, y) => { board[y][x] = gameplayKey("door", "none"); };
+    const sign = (x, y, text) => text.split("").forEach((c, i) => { backgroundBoard[y][x + i] = "tts" + TH + (c === " " ? "_" : c); });
+    const finish = () => {
+      for (let y = 0; y < ROWS; y++) for (let x = 0; x < 24; x++) {
+        const k = board[y][x];
+        if (k && k.startsWith("solid:")) { if (!groundSkinBoard[y][x]) { groundSkinBoard[y][x] = "ttw" + TH; groundSkinRotationBoard[y][x] = 0; } }
+        else if (!backgroundBoard[y][x]) backgroundBoard[y][x] = "ttb" + TH + (bdHash(x, y, 7) < 0.5 ? "a" : "b");
+      }
+    };
+    const coins = list => list.forEach(([x, y]) => placeExampleActor("colCoin", x, y));
+    const at = (cx, cy) => ({ x: cx * TILE + 5, y: cy * TILE + 5 });
+
+    // ---- Room 1: Ceiling Walk (a wall you can only get past upside down)
+    const r1 = room("Ceiling Walk", "down", 0);
+    rect(11, 6, 12, 16);
+    btn(r1, 5, 16, "up"); btn(r1, 2, 1, "down"); btn(r1, 16, 1, "down");
+    door(22, 16);
+    placeExampleActor(playerDefId, 2, 16);
+    coins([[8, 1], [9, 1], [10, 1], [13, 1], [14, 1], [18, 16], [19, 16]]);
+    finish(); sign(3, 3, "UP IS THE NEW DOWN");
+    r1.startPos = at(2, 16);
+    snapshotCurrentRoomState();
+
+    // ---- Room 2: Four Walls (a lap: floor, right wall, ceiling, left wall, floor)
+    const r2 = room("Four Walls", "down", 1);
+    rect(6, 8, 6, 16);
+    btn(r2, 16, 16, "right"); btn(r2, 22, 4, "up"); btn(r2, 6, 1, "left"); btn(r2, 1, 5, "down");
+    door(5, 16);
+    coins([[22, 12], [22, 8], [18, 1], [12, 1], [1, 3], [1, 8], [1, 11]]);
+    finish(); sign(7, 3, "GO AROUND");
+    r2.startPos = at(12, 16);
+    snapshotCurrentRoomState();
+
+    // ---- Room 3: Heavy Lifting (flip up so the crate lands on a plate on the ceiling, which opens the Gate)
+    // A stopper next to the plate (and one under it on the floor) keeps the crate lined up: pushed from the left it just stops on the plate.
+    // Past the closed Gate the door is always reachable, so a crate knocked off the plate can't strand anyone.
+    const r3 = room("Heavy Lifting", "down", 2);
+    for (let y = 1; y <= 16; y++) { board[y][15] = gameplayKey("barrier-n", "none"); colorBoard[y][15] = "red"; }
+    board[1][12] = gameplayKey("plate", "none"); colorBoard[1][12] = "red";
+    solid(13, 1); solid(13, 16);
+    btn(r3, 6, 16, "up"); btn(r3, 3, 1, "down"); btn(r3, 18, 1, "down");
+    door(22, 16);
+    placeExampleActor(PUSHABLE_DEF_ID, 12, 16);
+    coins([[9, 1], [10, 1], [17, 1], [19, 16], [20, 16]]);
+    finish(); sign(1, 6, "HEAVY LIFTING");
+    r3.startPos = at(2, 16);
+    snapshotCurrentRoomState();
+
+    // ---- Room 4: Dice Room (a Button on every wall that picks a new direction)
+    const r4 = room("Dice Room", "down", 3);
+    btn(r4, 11, 16, "random"); btn(r4, 11, 1, "random"); btn(r4, 1, 9, "random");   // the right wall has no Button: it holds the way out
+    door(22, 9);
+    coins([[5, 16], [16, 16], [5, 1], [17, 1], [1, 4], [1, 14], [22, 4], [22, 14]]);
+    placeExampleActor("colHeart", 14, 16);
+    finish(); sign(5, 4, "ROLL THE DICE");
+    r4.startPos = at(2, 16);
+    snapshotCurrentRoomState();
+
+    // ---- Room 5: The Spin (a lava floor, a lava gap on the ceiling and another on the right wall, a flag on the left wall)
+    const r5 = room("The Spin", "down", 4);
+    rect(1, 16, 4, 16);
+    for (let x = 5; x <= 22; x++) lava(x, 16);
+    for (let x = 12; x <= 14; x++) lava(x, 1);
+    for (let y = 6; y <= 8; y++) lava(22, y);
+    btn(r5, 3, 15, "up"); btn(r5, 19, 1, "right"); btn(r5, 22, 10, "left");
+    board[7][1] = gameplayKey("goal", "none");
+    placeExampleActor("colHeart", 7, 1);
+    coins([[6, 1], [9, 1], [16, 1], [17, 1], [22, 3], [22, 12], [14, 10], [8, 10]]);
+    finish(); sign(8, 12, "THE SPIN"); sign(8, 14, "OOPS");
+    r5.startPos = at(2, 15);
+    snapshotCurrentRoomState();
+
+    doorLinks[roomCellKey(r1.id, 22, 16)] = { toRoomId: r2.id, toX: 12, toY: 16 };
+    doorLinks[roomCellKey(r2.id, 5, 16)] = { toRoomId: r3.id, toX: 2, toY: 16 };
+    doorLinks[roomCellKey(r3.id, 22, 16)] = { toRoomId: r4.id, toX: 2, toY: 16 };
+    doorLinks[roomCellKey(r4.id, 22, 9)] = { toRoomId: r5.id, toX: 2, toY: 15 };
+    activateRoom(r1.id);
+    return r1;
+  }
+  function drawTiltTowerIcon(ctx) {
+    ctx.fillStyle = "#bfe9f5"; ctx.fillRect(0, 0, 24, 24);
+    ctx.fillStyle = "#2f7f9a"; ctx.fillRect(0, 0, 24, 3); ctx.fillRect(0, 21, 24, 3); ctx.fillRect(0, 0, 3, 24); ctx.fillRect(21, 0, 3, 24);
+    ctx.fillStyle = "#3f9bba"; ctx.fillRect(8, 3, 3, 12);
+    ctx.fillStyle = "#e53935"; ctx.fillRect(4, 18, 3, 3);
+    ctx.fillStyle = "#ffd54f"; ctx.fillRect(14, 3, 2, 2); ctx.fillRect(17, 3, 2, 2);
+    ctx.fillStyle = "#1f5a70"; ctx.fillRect(14, 8, 6, 1); ctx.fillRect(17, 6, 1, 5);
+    ctx.fillStyle = "#ffffff"; ctx.fillRect(15, 7, 4, 1);
+  }
+
   // ============== Mousecop's Garden (v2.61): a wrap-around garden chase ==============
   // One 24x18 room, gravity off, wrap on both axes. Stage 1: the hedges, lawn, paths and flowers only.
   // Hedge blocks are small and isolated with 3-wide lanes between them (a chaser steers straight at the hero and
@@ -12612,6 +12735,7 @@
     { id: "crossing-guard", name: "Crossing Guard", builder: buildCrossingGuardGame, draw: drawCrossingGuardIcon },
     { id: "the-over-engineered-escape", name: "The Over-Engineered Escape", builder: buildOverEngineeredEscapeGame, draw: drawOverEngineeredIcon },
     { id: "event-horizon", name: "Event Horizon", builder: buildEventHorizonGame, draw: drawEventHorizonIcon },
+    { id: "tilt-tower", name: "Tilt Tower", builder: buildTiltTowerGame, draw: drawTiltTowerIcon },
   ];
   function renderSamplesModal() {
     const grid = document.getElementById("samplesGrid");

@@ -6422,6 +6422,17 @@ Follow-up to the hotel makeover. Presentation plus one level fix, all inside `wo
 - **Cannon fix**: the second cannon (16,5) shoots up to row ~1.2-1.5 and used to hit the locked door at the apex. The locked door/door moved down to row 2 (door link `2:22,2`; return link arrives at row 2), a ledge `solid` at (20..22,3) and a door frame `solid` at (21..22,1). Traced the shot with no input and holding Right at 30/60/144/240 fps: it always ends standing at x 20.31 beside the locked door. Without the frame block the shot cleared the door at 144 fps and landed on top of it.
 - Verified: lobby bot 30/60 fps, hallway bot (no key blocked; key opens Penthouse and wins). Not run: an exported-game playthrough.
 
+## "Tilt Tower" (sample): five rooms where gravity flips are the whole game
+
+`buildTiltTowerGame()` / `drawTiltTowerIcon`, id `tilt-tower`, registered last in `SAMPLE_GAMES` (not in the landing lists). Coded sample, no engine change: uncolored Buttons set to a gravity direction (`room.gravButtons`), a plate and Gate, a crate, lava, doors, a flag. Each room has its own pastel palette (sample-scoped hidden Paint and wall defs `ttb*/ttw*/tts*`; signs reuse `HOTEL_FONT`). Fixed 24x18 rooms, shell on all four sides so every wall is a floor for some direction; doors are one-way and placed against the far wall so a held key can't overshoot them.
+1. **Ceiling Walk** (down): an 11-tall wall you can only pass upside down. Button up at (5,16); ceiling Buttons down at (2,1) (put-back) and (16,1); door (22,16).
+2. **Four Walls**: a lap floor -> right wall -> ceiling -> left wall -> floor with Buttons right (16,16), up (22,4), left (6,1), down (1,5); a wall at col 6 blocks the direct floor route; door (5,16). Holding Right the whole lap works (the key means "clockwise" when you are going round).
+3. **Heavy Lifting**: flip up so the crate on the floor rises onto a red plate on the ceiling (12,1); a red Gate fills column 15; stoppers at (13,1) and (13,16) keep the crate lined up; jump over crate+stopper, through the Gate, down Button (18,1); door (22,16). Past the closed Gate the door is always reachable, so a crate knocked off the plate strands nobody.
+4. **Dice Room**: random Buttons on the floor (11,16), ceiling (11,1) and left wall (1,9); the right wall has no Button and holds the door (22,9), so the only way out is a roll that lands you on the right wall.
+5. **The Spin**: lava floor with a start pad; Button up (3,15), a 3-wide lava gap on the ceiling (12..14,1), Button right (19,1), a 3-tall lava gap on the right wall (22,6..8), Button left (22,10), flag on the left wall (1,7). A heart sits on the ceiling path (lava costs a heart before a life).
+Lessons found by tracing: a key held across a flip keeps pushing, so a hero lands far from where a flip happened (Room 2's door, Room 5's first Button needed run-up); the key mapping flips with gravity (Left key walks screen-right on a ceiling).
+**Verified**: scripted bot (`/tmp`, not committed) wins start to finish at 30/60/90/144 fps with 3 lives kept; ceiling gap jump window about 1.4 tiles of takeoff, wall gap about 2 tiles; Dice Room solved from 16 different random-counter starts (never stuck); 15 minutes of random-input fuzz across all rooms and three frame rates: no off-board, no NaN, never an accidental win; exported game plays, hero upside down on the ceiling; every older sample frame-identical (`gravdir.test.js` 91/0). Not done: a human playtest, Firefox.
+
 ## Git / commit conventions
 
 - One file changes almost every commit: `index.html`. Commit messages so
