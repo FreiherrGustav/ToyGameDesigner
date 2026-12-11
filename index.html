@@ -12965,8 +12965,8 @@
         if (h || v) lanes.push([x, y, bdHash(x, y, 91)]);
       }
       lanes.sort((a, b) => a[2] - b[2]).slice(0, 3).forEach(([x, y]) => cover(x, y, "wall"));
-      wall(7, 7); cover(7, 7, "veil");            // a solid wall wearing the peek-through picture (column 7, 8th from the top)
-      open(3, 10); cover(3, 10, "wall");          // secret passages: wall-looking, walkable
+      wall(7, 8); cover(7, 8, "veil");            // solid wall that looks like path (peek-through)
+      open(20, 9); cover(20, 9, "wall");          // secret passages: wall-looking, walkable (10th row from the top, 4th column from the right)
       open(7, 2); cover(7, 2, "wall");
       Object.assign(r3.startPos, at(1, 15));
     }

@@ -8256,3 +8256,5 @@ While the player is loaded in a cannon (`actor.cannonLoad`), three fresh presses
 ### Winding Halls, fourth round: Room 3 secret passages
 
 Room 3 now has the veiled wall at (7,7) (it blocks the direct way, so the route goes via the far-left path up and round) and two secret passages: (3,10) and (7,2), open walkable tiles under a solid wall cover (look like wall). Coordinates read as 0-based x,y; they are the only wall cells near the named spots that are real maze passages between two cells. Room 3 stays fully connected (`windinghalls` 11, `windinghalls2` 7, `windinghalls3` 8 with five wall-cover path squares, `frontpaint` 12). Not checked whether the passages are shortcuts or required.
+
+Correction (fourth round): the secret passages in Room 3 are (20,9) (10th row from the top, 4th column from the right, counting from 1) and (7,2); the veiled wall is (7,8) (impassable, looks like path), not (7,7). The earlier (3,10) and (7,7) were misreadings. Tests unchanged and passing.
