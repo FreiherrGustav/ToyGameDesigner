@@ -12853,7 +12853,7 @@
       });
     });
     const WALL = gameplayKey("solid", "indestructible");
-    let WH_BACK = null;
+    let WH_BACK = null, WH_POCKET = null;
     const WH_KEY4 = [1, 5];       // the blue key in Daylight: four south of the first corner, just below the wall under the arrival (about 160 steps round)
     const WH_R3_EXIT = [10, 8];   // Hide and Seek's real exit door (x, y); entered from the open tile just east of it
     let TH = 0, R = null;
@@ -12965,6 +12965,7 @@
         if (h || v) lanes.push([x, y, bdHash(x, y, 91)]);
       }
       lanes.sort((a, b) => a[2] - b[2]).slice(0, 3).forEach(([x, y]) => cover(x, y, "wall"));
+      wall(7, 8); cover(7, 8, "veil");            // a solid wall wearing the peek-through picture, just under the 8th tile of column 7 (that tile itself is on the only way through)
       Object.assign(r3.startPos, at(1, 15));
     }
     snapshotCurrentRoomState();
@@ -13016,9 +13017,14 @@
       lockedAt(redAt[0], redAt[1], "red");
       if (backCell) {
         const bx = (backCell[0] + backFrom[0]) / 2, by = (backCell[1] + backFrom[1]) / 2;
-        board[backCell[1]][backCell[0]] = gameplayKey("door", "none"); groundSkinBoard[backCell[1]][backCell[0]] = null; backgroundBoard[backCell[1]][backCell[0]] = "whFloor" + TH + "a";
+        // the trapped space behind the blue gate is two tiles: the old dead end (left open) plus the border tile beside it, which holds the visible door
+        const edge = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [backCell[0] + dx, backCell[1] + dy])
+          .find(([x, y]) => (x === 0 || y === 0 || x === 71 || y === 17) && board[y][x] === WALL);
+        const dc = edge || backCell;
+        board[dc[1]][dc[0]] = gameplayKey("door", "none"); groundSkinBoard[dc[1]][dc[0]] = null; backgroundBoard[dc[1]][dc[0]] = "whFloor" + TH + "a";
+        if (edge) open(backCell[0], backCell[1]);
         lockedAt(bx, by, "blue");
-        WH_BACK = backCell;
+        WH_BACK = dc; WH_POCKET = edge ? backCell : null;
       }
       placeExampleActor("colKey", WH_KEY4[0], WH_KEY4[1]).channel = "blue";
       hazard(de[1][0], de[1][1], LAVA);                                         // one visible one for contrast
@@ -13035,11 +13041,10 @@
     // Daylight's visible door goes back to the short dead end at the bottom of Still Lost (column 33)
     if (WH_BACK) {
       // a visible door in that dead end (33,13), arriving one cell below it; the way back lands next to the blue Locked Door in Daylight
-      // (a blue Locked Door at (33,14) guards it, so the door only works for someone who already has the blue key from Daylight)
+      // unlocked: a kid who forgot the red key can go back; this door drops them in the little pocket behind Daylight's blue gate
       r2.board[13][33] = gameplayKey("door", "none");
-      r2.board[14][33] = gameplayKey(LOCKED_DOOR_GEOMETRY, "none"); r2.colorBoard[14][33] = "blue";
       doorLinks[roomCellKey(r4.id, WH_BACK[0], WH_BACK[1])] = { toRoomId: r2.id, toX: 33, toY: 15 };
-      doorLinks[roomCellKey(r2.id, 33, 13)] = { toRoomId: r4.id, toX: WH_BACK[0] + 2, toY: WH_BACK[1] };
+      doorLinks[roomCellKey(r2.id, 33, 13)] = { toRoomId: r4.id, toX: WH_POCKET ? WH_POCKET[0] : WH_BACK[0] + 2, toY: WH_POCKET ? WH_POCKET[1] : WH_BACK[1] };
     }
     activateRoom(r1.id);
     return r1;
@@ -14667,7 +14672,8 @@
       if (pl && gk) {
         const tile = GAMEPLAY_TILE_DEFS[gk];
         if (tile && (tile.geometry !== "solid" || (tile.modifier !== "none" && tile.modifier !== "indestructible"))) {
-          if (pl.x - 3 < (sx + 1) * TILE && pl.x + pl.w + 3 > sx * TILE && pl.y - 3 < (sy + 1) * TILE && pl.y + pl.h + 3 > sy * TILE) frontRevealAt[rk] = now;
+          const slack = tile.geometry === LOCKED_DOOR_GEOMETRY ? 3 : 0;   // only a blocking Locked Door needs slack; a plain door lifts its cover only when the hero is really in it
+          if (pl.x - slack < (sx + 1) * TILE && pl.x + pl.w + slack > sx * TILE && pl.y - slack < (sy + 1) * TILE && pl.y + pl.h + slack > sy * TILE) frontRevealAt[rk] = now;
         }
       }
       const t = frontRevealAt[rk];

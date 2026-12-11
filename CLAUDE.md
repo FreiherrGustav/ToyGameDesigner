@@ -8245,3 +8245,10 @@ While the player is loaded in a cannon (`actor.cannonLoad`), three fresh presses
 ## The Monster's Lair is now the built-in Monster's Den
 
 `MONSTERS_DEN_PROJECT` embeds `examples/monsters-den-lair.json` (the makeover Den plus the Lair as the first room, so the sample opens in The Monster's Lair). `tests/den.makeover.gen.js` reads the built-in project, so it was written against the pre-embed Den and must not be re-run against this index.html without restoring that constant first. Verified: `gravdir.test.js` NS=16 vs the previous build, only The Monster's Den differs (90/91); the Lair route itself was bot-tested earlier on the example file, not re-run through the built-in.
+
+### Winding Halls, third round: unlocked pocket door, door reveal needs real contact, a veiled wall in Room 3
+
+- **Room 2's door (33,13) is no longer locked.** It drops the hero into a two-tile pocket behind Daylight's blue gate: the old dead end (23,1) stays open and the visible Door moved into the border tile above it (23,0); the door arrives at (23,1), and the pocket's door leads back to Room 2 (33,15). The pocket is sealed by the blue Locked Door (24,1) (the blue key is only in Daylight, so a kid who forgot the red key can use it as a way back). The bypass of the hidden bridge noted earlier is gone. A candidate wall tile beside the dead end could not be opened without joining the main path (its other neighbours are open); the border tile is the only enclosed one.
+- **Hidden doors reveal only on real contact.** In `renderFrontPaint` the 3 px slack on the touch test applies only to Locked Doors (which block); a plain Door lifts its cover only when the hero's box overlaps its cell.
+- **Room 3:** `(7,8)`, directly under the 8th tile of column 7, is a solid wall wearing the peek-through picture. The 8th tile itself ((7,7), or (6,7) in 1-based terms) is on the only route to the exit, so making it a wall seals the room; this was the nearest tile that keeps the maze solvable (flagged to the user).
+- Tests updated: `windinghalls` 11, `windinghalls2` 7 (reveal test now overlaps the door), `windinghalls3` 8, `frontpaint` 12.

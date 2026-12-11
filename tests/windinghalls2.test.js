@@ -18,7 +18,7 @@ const b=await chromium.launch({executablePath:"/opt/pw-browsers/chromium"});
    // Lost Already: the east door at (23,3). From a distance it looks exactly like the wall around it.
    draw();const doorCell=patch(23,3),wallCell=patch(23,5);out.doorLooksLikeWall=diff(doorCell,wallCell);
    // touch it from one step away (the box is 22px; stand 2px from the door's edge, not overlapping)
-   const p=P();p.x=23*32-p.w-2;p.y=3*32+5;p.vx=0;p.vy=0;step(1);draw();out.revealedFlag=Object.keys(frontRevealAt).length;const lifted=patch(23,3);out.liftedDiffers=diff(lifted,wallCell);
+   const p=P();p.x=23*32-p.w+3;p.y=3*32+5;p.vx=0;p.vy=0;step(1);draw();out.revealedFlag=Object.keys(frontRevealAt).length;const lifted=patch(23,3);out.liftedDiffers=diff(lifted,wallCell);
    p.x=2*32;p.y=15*32+5;step(secs(0.9));draw();out.coveredAgain=diff(patch(23,3),wallCell);
    return out;`));
  ck("a hidden door looks exactly like wall; touching it lifts the cover; a moment later it is covered again",r.doorLooksLikeWall<=10&&r.revealedFlag===1&&r.liftedDiffers>80&&r.coveredAgain<=10,JSON.stringify(r));
