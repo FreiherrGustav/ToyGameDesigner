@@ -12649,6 +12649,113 @@
     ctx.fillStyle = "#43a047"; ctx.fillRect(21, 15, 2, 4);
   }
 
+  // ============== Down in the Keep: a small dungeon crawl (existing pieces only) ==============
+  // Three fixed 24x18 rooms, gravity down. The hero can't fight: guards (chasers set to "stays gone") are dealt with by luring them into
+  // traps (lava, spikes, mines) or by dropping the few bombs the level gives. Keys (red, blue) open Locked Doors; the last one opens on the flag.
+  //  1 "Mind the Gap": one guard behind the hero, one lava pit ahead. Run, hop the pit, and the guard follows you in; stand still and it catches you.
+  //  2 "Key Party": the guard is stuck behind a low wall, the red key lies past it. Hop onto the wall: drop the bomb on the guard (it can't get away from the wall),
+  //    or hop on to the walkway and run along it: the guard follows underneath, across a strip of spikes. The red Locked Door at the far end is the way on.
+  //  3 "Crowd Control": the hero starts on a high ledge with bombs; three guards pile up under it, three more wait beyond a mine strip (and walk into it). Bomb the pile
+  //    from the ledge, then jump the mines, take the blue key, open the last Locked Door and reach the flag.
+  const DK = { floorY: 16 };
+  function buildDownInTheKeepGame() {
+    // ---- look (sample-scoped art, three moods: mossy, torchlit, ember)
+    const PAL = [
+      { wall: ["#5d6b4e", "#3e4a34", "#7c8c68"], bg: ["#232b21", "#1b211a"], torch: false },
+      { wall: ["#6b5a4e", "#473a31", "#8c7868"], bg: ["#2b2320", "#201a17"], torch: true },
+      { wall: ["#6b4e52", "#47313a", "#8c6870"], bg: ["#2b2024", "#1d161a"], torch: true }
+    ];
+    PAL.forEach((p, i) => {
+      groundTileDefs["dkWall" + i] = { name: "keep wall", geometry: "solid", modifier: "indestructible", frameMs: 0,
+        frames: [bdArt((x, y) => (y === 0 || y === 4) ? p.wall[1] : (x + (y > 4 ? 2 : 0)) % 4 === 0 ? p.wall[1] : (y === 1 || y === 5) ? p.wall[2] : p.wall[0])] };
+      groundTileDefs["dkFloor" + i] = { name: "keep floor", geometry: "solid", modifier: "indestructible", frameMs: 0,
+        frames: [bdArt((x, y) => y === 0 ? p.wall[2] : (y === 3 || y === 7) ? p.wall[1] : (x + (y > 3 ? 3 : 0)) % 5 === 0 ? p.wall[1] : p.wall[0])] };
+      backgroundTileDefs["dkBack" + i + "a"] = { name: "keep wall", hidden: true, art: bdArt((x, y) => (y === 3 || y === 7 || (x + (y > 3 ? 4 : 0)) % 8 === 0) ? p.bg[1] : p.bg[0]) };
+      backgroundTileDefs["dkBack" + i + "b"] = { name: "keep wall", hidden: true, art: bdArt((x, y) => (y === 3 || y === 7 || (x + (y > 3 ? 2 : 6)) % 8 === 0) ? p.bg[1] : p.bg[0]) };
+      backgroundTileDefs["dkTorch" + i] = { name: "torch", hidden: true, art: bdArt((x, y) => {
+        if ((x === 3 || x === 4) && y >= 4 && y <= 7) return "#6b4a2b";
+        if ((x === 3 || x === 4) && y >= 2 && y <= 3) return "#ffb300";
+        if ((x === 3 || x === 4) && y === 1 && x === 3) return "#fff176";
+        return (y === 3 || y === 7 || (x + (y > 3 ? 4 : 0)) % 8 === 0) ? p.bg[1] : p.bg[0];
+      }) };
+    });
+    actorDefs.dkGuard = { temperament: "chaser", name: "guard", poses: null, art: SKELETON_ART.slice(), lethal: true, staysGone: true };
+    let TH = 0;
+    const wall = (x, y) => { board[y][x] = gameplayKey("solid", "indestructible"); groundSkinBoard[y][x] = "dkWall" + TH; groundSkinRotationBoard[y][x] = 0; };
+    const floor = (x, y) => { board[y][x] = gameplayKey("solid", "indestructible"); groundSkinBoard[y][x] = "dkFloor" + TH; groundSkinRotationBoard[y][x] = 0; };
+    const trap = (x, y, skinId) => { board[y][x] = gameplayKey("none", "lethal"); groundSkinBoard[y][x] = skinId; groundSkinRotationBoard[y][x] = 0; };
+    const room = (name, th) => {
+      const r = createEmptyRoom(name);
+      r.gravityEnabled = true; r.gravityDir = "down";
+      rooms.push(r); activateRoom(r.id); TH = th;
+      for (let x = 0; x < 24; x++) { wall(x, 0); floor(x, 17); floor(x, DK.floorY); }
+      for (let y = 0; y < 18; y++) { wall(0, y); wall(23, y); }
+      return r;
+    };
+    const finish = (torches) => {
+      for (let y = 0; y < ROWS; y++) for (let x = 0; x < 24; x++) if (!board[y][x]) backgroundBoard[y][x] = bdHash(x, y, 4 + TH) < 0.5 ? "dkBack" + TH + "a" : "dkBack" + TH + "b";
+      if (PAL[TH].torch) torches.forEach(([x, y]) => { if (!board[y][x]) backgroundBoard[y][x] = "dkTorch" + TH; });
+    };
+    const guard = (x, y) => placeExampleActor("dkGuard", x, y);
+    const at = (cx, cy) => ({ x: cx * TILE + 5, y: cy * TILE + 5 });
+
+    // ---- Room 1: Mind the Gap
+    const r1 = room("Mind the Gap", 0);
+    for (let x = 15; x <= 17; x++) trap(x, DK.floorY, "lthLava");
+    board[15][22] = gameplayKey("door", "none");
+    placeExampleActor(playerDefId, 9, 15);
+    guard(2, 15);                                                // behind the hero: run, hop the pit, and it follows you in
+    finish([]);
+    Object.assign(r1.startPos, at(9, 15));   // mutated in place: startPos is shared with the hot room
+    snapshotCurrentRoomState();
+
+    // ---- Room 2: Key Party
+    const r2 = room("Key Party", 1);
+    for (let x = 14; x <= 16; x++) trap(x, DK.floorY, "lthSpike");
+    for (let x = 6; x <= 8; x++) wall(x, 15);                     // a low wall: the guard (right of it) can't climb it, the hero can hop it
+    board[14][6] = gameplayKey(BOMB2_GEOMETRY, "none");           // the bomb, on top of the low wall
+    for (let x = 11; x <= 19; x++) wall(x, 14);                   // a walkway one tile above the floor: the guard follows underneath, over the spikes
+    for (let x = 1; x <= 3; x++) wall(x, 12);                     // the gatehouse roof
+    for (let y = 13; y <= 15; y++) { board[y][3] = gameplayKey(LOCKED_DOOR_GEOMETRY, "none"); colorBoard[y][3] = "red"; }
+    board[15][1] = gameplayKey("door", "none");
+    guard(10, 15);
+    placeExampleActor("colKey", 21, 15).channel = "red";
+    finish([[5, 9], [11, 9], [17, 9], [9, 12]]);
+    Object.assign(r2.startPos, at(4, 15));   // mutated in place: startPos is shared with the hot room
+    snapshotCurrentRoomState();
+
+    // ---- Room 3: Crowd Control
+    const r3 = room("Crowd Control", 2);
+    for (let y = 9; y <= 15; y++) for (let x = 1; x <= 6; x++) wall(x, y);   // the tower (the hero's ledge is its top)
+    [14, 15, 16].forEach(x => trap(x, DK.floorY, "lthMine"));
+    for (let x = 20; x <= 22; x++) wall(x, 12);                                // the exit alcove's roof
+    for (let y = 13; y <= 15; y++) { board[y][20] = gameplayKey(LOCKED_DOOR_GEOMETRY, "none"); colorBoard[y][20] = "blue"; }
+    board[15][22] = gameplayKey("goal", "none");
+    [8, 7, 6, 5].forEach(y => { board[y][1] = gameplayKey(BOMB2_GEOMETRY, "none"); }); // four bombs stacked at the ledge's far end (three guards in the pile, three more beyond the mines)
+    [8, 9, 10].forEach(x => guard(x, 15));                                  // the pile under the ledge
+    guard(17, 15); guard(18, 15); guard(19, 15);                            // three more beyond the mines
+    placeExampleActor("colKey", 18, 15).channel = "blue";
+    finish([[9, 6], [14, 6], [19, 6], [3, 13]]);
+    Object.assign(r3.startPos, at(2, 8));   // mutated in place: startPos is shared with the hot room
+    snapshotCurrentRoomState();
+
+    doorLinks[roomCellKey(r1.id, 22, 15)] = { toRoomId: r2.id, toX: 4, toY: 15 };
+    doorLinks[roomCellKey(r2.id, 1, 15)] = { toRoomId: r3.id, toX: 2, toY: 8 };
+    activateRoom(r1.id);
+    return r1;
+  }
+  function drawDownInTheKeepIcon(ctx) {
+    ctx.fillStyle = "#232b21"; ctx.fillRect(0, 0, 24, 24);
+    ctx.fillStyle = "#1b211a"; for (let y = 3; y < 24; y += 4) ctx.fillRect(0, y, 24, 1);
+    ctx.fillStyle = "#6b5a4e"; ctx.fillRect(0, 20, 24, 4); ctx.fillStyle = "#8c7868"; ctx.fillRect(0, 20, 24, 1);
+    ctx.fillStyle = "#e65100"; ctx.fillRect(9, 20, 6, 4); ctx.fillStyle = "#ffb300"; ctx.fillRect(10, 20, 4, 1);          // the lava pit
+    ctx.fillStyle = "#e8e8e8"; ctx.fillRect(3, 11, 5, 4); ctx.fillRect(4, 15, 3, 5);                                   // a guard
+    ctx.fillStyle = "#232b21"; ctx.fillRect(4, 12, 1, 1); ctx.fillRect(6, 12, 1, 1);
+    ctx.fillStyle = "#ffb300"; ctx.fillRect(17, 8, 4, 3); ctx.fillRect(19, 10, 1, 4); ctx.fillRect(19, 12, 2, 1);        // a key
+    ctx.fillStyle = "#4d5a8a"; ctx.fillRect(18, 15, 5, 5); ctx.fillStyle = "#ffb300"; ctx.fillRect(20, 17, 1, 2);       // a locked door
+    ctx.fillStyle = "#6b4a2b"; ctx.fillRect(11, 3, 1, 4); ctx.fillStyle = "#ffb300"; ctx.fillRect(11, 1, 1, 2);       // a torch
+  }
+
   // ============== Mousecop's Garden (v2.61): a wrap-around garden chase ==============
   // One 24x18 room, gravity off, wrap on both axes. Stage 1: the hedges, lawn, paths and flowers only.
   // Hedge blocks are small and isolated with 3-wide lanes between them (a chaser steers straight at the hero and
@@ -12823,6 +12930,7 @@
     { id: "event-horizon", name: "Event Horizon", builder: buildEventHorizonGame, draw: drawEventHorizonIcon },
     { id: "tilt-tower", name: "Tilt Tower", builder: buildTiltTowerGame, draw: drawTiltTowerIcon },
     { id: "one-little-push", name: "One Little Push", builder: buildOneLittlePushGame, draw: drawOneLittlePushIcon },
+    { id: "down-in-the-keep", name: "Down in the Keep", builder: buildDownInTheKeepGame, draw: drawDownInTheKeepIcon },
   ];
   function renderSamplesModal() {
     const grid = document.getElementById("samplesGrid");
