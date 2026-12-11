@@ -20,7 +20,7 @@ ck("room 1: the real exit is a hidden door in the middle of the bottom wall, lea
 ck("room 2: a hidden (covered, open) passage right north of the arrival cell",r.r2.passage);
 ck("room 3: the exit door is at column 11, row 10 from the bottom (1-based), hidden, entered from the open tile to its east; the west side is wall",r.r3.exit&&r.r3.east&&r.r3.westWall&&/"toX":1,"toY":3/.test(r.r3.link));
 ck("room 3: the old east door and a new bottom door are false exits (no link); no Locked Door is left in the room",r.r3.fakeE&&r.r3.fakeB&&r.r3.noLocked);
-ck("room 3: some wall squares wear the peek-through picture, a few path squares are solid-looking",r.r3.decoys>=10&&r.r3.lanes===3,JSON.stringify({decoys:r.r3.decoys,lanes:r.r3.lanes}));
+ck("room 3: some wall squares wear the peek-through picture, a few path squares are solid-looking",r.r3.decoys>=10&&r.r3.lanes===5,JSON.stringify({decoys:r.r3.decoys,lanes:r.r3.lanes}));
 ck("room 4: red Locked Door in the final southward stretch, blue Locked Door in front of a visible door; the door goes to Still Lost column 33",r.r4.red.length===2&&r.r4.red.every(s=>s.endsWith(":false"))&&r.r4.backDoorVisible&&r.r4.r2door&&/"toX":23,"toY":1/.test(r.r4.r2link)&&/"toX":33,"toY":15/.test(r.r4.back),JSON.stringify(r.r4));
 ck("keys: the red key is in Still Lost, a blue key sits at the start of Daylight",r.keys[0].length===1&&r.keys[0][0].ch==="red"&&r.keys[1].length===1&&r.keys[1][0].ch==="blue"&&r.keys[1][0].y===5&&r.keys[1][0].x===1,JSON.stringify(r.keys));
 ck("no page errors",errs.length===0,errs.join(";"));

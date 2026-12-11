@@ -8252,3 +8252,7 @@ While the player is loaded in a cannon (`actor.cannonLoad`), three fresh presses
 - **Hidden doors reveal only on real contact.** In `renderFrontPaint` the 3 px slack on the touch test applies only to Locked Doors (which block); a plain Door lifts its cover only when the hero's box overlaps its cell.
 - **Room 3:** `(7,8)`, directly under the 8th tile of column 7, is a solid wall wearing the peek-through picture. The 8th tile itself ((7,7), or (6,7) in 1-based terms) is on the only route to the exit, so making it a wall seals the room; this was the nearest tile that keeps the maze solvable (flagged to the user).
 - Tests updated: `windinghalls` 11, `windinghalls2` 7 (reveal test now overlaps the door), `windinghalls3` 8, `frontpaint` 12.
+
+### Winding Halls, fourth round: Room 3 secret passages
+
+Room 3 now has the veiled wall at (7,7) (it blocks the direct way, so the route goes via the far-left path up and round) and two secret passages: (3,10) and (7,2), open walkable tiles under a solid wall cover (look like wall). Coordinates read as 0-based x,y; they are the only wall cells near the named spots that are real maze passages between two cells. Room 3 stays fully connected (`windinghalls` 11, `windinghalls2` 7, `windinghalls3` 8 with five wall-cover path squares, `frontpaint` 12). Not checked whether the passages are shortcuts or required.

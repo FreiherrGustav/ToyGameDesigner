@@ -12965,7 +12965,9 @@
         if (h || v) lanes.push([x, y, bdHash(x, y, 91)]);
       }
       lanes.sort((a, b) => a[2] - b[2]).slice(0, 3).forEach(([x, y]) => cover(x, y, "wall"));
-      wall(7, 8); cover(7, 8, "veil");            // a solid wall wearing the peek-through picture, just under the 8th tile of column 7 (that tile itself is on the only way through)
+      wall(7, 7); cover(7, 7, "veil");            // a solid wall wearing the peek-through picture (column 7, 8th from the top)
+      open(3, 10); cover(3, 10, "wall");          // secret passages: wall-looking, walkable
+      open(7, 2); cover(7, 2, "wall");
       Object.assign(r3.startPos, at(1, 15));
     }
     snapshotCurrentRoomState();
