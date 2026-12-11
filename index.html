@@ -12854,7 +12854,7 @@
     });
     const WALL = gameplayKey("solid", "indestructible");
     let WH_BACK = null;
-    const WH_KEY4 = [1, 1];       // the blue key in Daylight: right at the start (the cell two rows south of the arrival is walled off from it by 160 steps)
+    const WH_KEY4 = [1, 5];       // the blue key in Daylight: four south of the first corner, just below the wall under the arrival (about 160 steps round)
     const WH_R3_EXIT = [10, 8];   // Hide and Seek's real exit door (x, y); entered from the open tile just east of it
     let TH = 0, R = null;
     const wall = (x, y) => { board[y][x] = gameplayKey("solid", "indestructible"); groundSkinBoard[y][x] = "whWall" + TH; groundSkinRotationBoard[y][x] = 0; backgroundBoard[y][x] = null; };
@@ -13033,7 +13033,14 @@
     link(r2, 71, 15, r3, 0, 15, [70, 15], [1, 15]);
     link(r3, WH_R3_EXIT[0], WH_R3_EXIT[1], r4, 0, 3, [WH_R3_EXIT[0] + 1, WH_R3_EXIT[1]], [1, 3]);
     // Daylight's visible door goes back to the short dead end at the bottom of Still Lost (column 33)
-    if (WH_BACK) doorLinks[roomCellKey(r4.id, WH_BACK[0], WH_BACK[1])] = { toRoomId: r2.id, toX: 33, toY: 13 };
+    if (WH_BACK) {
+      // a visible door in that dead end (33,13), arriving one cell below it; the way back lands next to the blue Locked Door in Daylight
+      // (a blue Locked Door at (33,14) guards it, so the door only works for someone who already has the blue key from Daylight)
+      r2.board[13][33] = gameplayKey("door", "none");
+      r2.board[14][33] = gameplayKey(LOCKED_DOOR_GEOMETRY, "none"); r2.colorBoard[14][33] = "blue";
+      doorLinks[roomCellKey(r4.id, WH_BACK[0], WH_BACK[1])] = { toRoomId: r2.id, toX: 33, toY: 15 };
+      doorLinks[roomCellKey(r2.id, 33, 13)] = { toRoomId: r4.id, toX: WH_BACK[0] + 2, toY: WH_BACK[1] };
+    }
     activateRoom(r1.id);
     return r1;
   }
