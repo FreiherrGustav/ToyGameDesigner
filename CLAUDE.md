@@ -6508,6 +6508,15 @@ this is drawing only (no physics, no new rule, no scripting).
 - **Tests for the feature:** `node tests/frontpaint.test.js` (12 checks: the toggle, painting, Build outline, Play look, a covered hero, erase, undo, save, old
   save, Duplicate Room, an exported game).
 
+### Winding Halls layout edits (second round)
+
+- **Room 1**: the real exit is a hidden door in the middle of the bottom wall (11,17), arriving at Still Lost's west door; the old east door (23,3) stays as an unlinked false exit.
+- **Room 2**: a completely hidden passage at (1,2), right north of where you arrive (covered open tile joining the top corridor); read "north as you exit the door" as the arrival door, not the east exit.
+- **Room 3 (Hide and Seek)**: the real exit is a hidden door at (10,8) (column 11, row 10 from the bottom, counting from 1), entered from (11,8). The old east door and a new bottom door (15,17) are unlinked false exits. 16 wall squares near the path wear the pinhole veil (still walls) and 3 straight path squares have a solid wall cover (still walkable). The red Locked Door is gone from this room.
+- **Room 4 (Daylight)**: a visible red Locked Door at (25,4) on the last southward stretch before the flag. The hidden hazard dead end hanging off that stretch (23,1) is now a visible Door, behind a visible blue Locked Door at (24,1), that leads one-way back to Still Lost (33,13). The blue key is at (1,1): the cell two south of the arrival is walled off from the start by 160 steps. `WH_R3_EXIT`/`WH_KEY4` are the constants to change.
+- **Win screen double-check**: reaching the flag in Play shows the confetti win screen (verified by walking the whole route with real keys and screenshotting, and by teleport); only a win in Build is the small burst with no screen.
+- Tests: `windinghalls.test.js` 11, `windinghalls2.test.js` 7 (the locked-door test now targets Daylight and the exploration expects both locked doors opened), `windinghalls3.test.js` 8 (the layout edits), `frontpaint.test.js` 12.
+
 ## Git / commit conventions
 
 - One file changes almost every commit: `index.html`. Commit messages so

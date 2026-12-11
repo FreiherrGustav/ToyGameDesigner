@@ -28,7 +28,7 @@ const b=await chromium.launch({executablePath:"/opt/pw-browsers/chromium"});
   out.walkable=all.length;out.keyedMiss=all.filter(k=>!withKey.has(k)).length;out.flagNoKey=noKey.has(FLAG);out.keyNoKey=noKey.has(KEYN);out.flagRoom=FLAG.split(":")[0];out.keyRoom=KEYN.split(":")[0];
   out.noKeyRooms=[...new Set([...noKey].map(k=>k.split(":")[0]))].sort().join("");
   let stuck=0;for(const k of all){const rr=reach(k,true);if(!rr.has(s0)||!rr.has(FLAG))stuck++;}out.stuck=stuck;
-  // doors: every link two-way, every Door tile and the Locked Door carries a cover (Paint in front) and no ground skin
+  // doors: every link two-way except the one-way back door (Daylight to Still Lost), every Door tile and the Locked Door carries a cover (Paint in front) and no ground skin
   const L=links();const ks=Object.keys(L);let oneWay=0;ks.forEach(a=>{const dst=parseK(L[a]),p=parseK(a);const back=ks.find(d=>{const q=parseK(L[d]);const e=parseK(d);return q.i===p.i&&Math.abs(q.x-p.x)+Math.abs(q.y-p.y)<=2&&e.i===dst.i&&Math.abs(e.x-dst.x)+Math.abs(e.y-dst.y)<=2;});if(!back)oneWay++;});
   out.doorLinks=ks.length;out.oneWay=oneWay;
   let doorTiles=0,doorsCovered=0;for(let i=0;i<4;i++)for(let y=0;y<18;y++)for(let x=0;x<WID(i);x++){const g=bd(i)[y][x];if(g&&(g.startsWith("door")||g.startsWith("lockeddoor"))){doorTiles++;if(frontOf(i)[x+","+y]&&!rooms[i].groundSkinBoard[y][x])doorsCovered++;}}
@@ -45,11 +45,11 @@ const b=await chromium.launch({executablePath:"/opt/pw-browsers/chromium"});
   out.cams=rooms.map(r=>r.cameraMode);
   return out;`));
  const p2=r.bridge.filter(x=>x.k.startsWith("1:")),p4=r.bridge.filter(x=>x.k.startsWith("3:"));
- ck("every tile reachable once keyed; the flag (room "+(+r.flagRoom+1)+") is not reachable without the key; the key (room "+(+r.keyRoom+1)+") is",r.keyedMiss===0&&!r.flagNoKey&&r.keyNoKey&&r.flagRoom==="3"&&r.keyRoom==="1"&&r.noKeyRooms==="012"&&errs.length===0,JSON.stringify({walkable:r.walkable,keyedMiss:r.keyedMiss,noKeyRooms:r.noKeyRooms}));
- ck("from every tile you can still reach the start and the flag; every door link is two-way",r.stuck===0&&r.oneWay===0,JSON.stringify({stuck:r.stuck,links:r.doorLinks,oneWay:r.oneWay}));
- ck("every Door and the Locked Door is covered by Paint in front and has no skin",r.doorTiles===7&&r.doorsCovered===7,r.doorsCovered+"/"+r.doorTiles);
+ ck("every tile reachable once keyed; the flag (room "+(+r.flagRoom+1)+") is not reachable without the key; the key (room "+(+r.keyRoom+1)+") is",r.keyedMiss===0&&!r.flagNoKey&&r.keyNoKey&&r.flagRoom==="3"&&r.keyRoom==="1"&&r.noKeyRooms==="0123"&&errs.length===0,JSON.stringify({walkable:r.walkable,keyedMiss:r.keyedMiss,noKeyRooms:r.noKeyRooms}));
+ ck("from every tile you can still reach the start and the flag; every door link is two-way",r.stuck===0&&r.oneWay===1,JSON.stringify({stuck:r.stuck,links:r.doorLinks,oneWay:r.oneWay}));
+ ck("every Door and Locked Door is covered by Paint in front and has no skin, except the three Daylight ones that are deliberately visible (back door, its blue Locked Door, the red one)",r.doorTiles===12&&r.doorsCovered===9,r.doorsCovered+"/"+r.doorTiles);
  ck("hidden traps exist (at least 8, in the wide rooms and Hide and Seek); a few visible ones remain",r.hiddenTraps>=8&&r.visibleTraps>=3,JSON.stringify({hidden:r.hiddenTraps,visible:r.visibleTraps}));
- ck("a completely hidden passage in Daylight is required (the flag is lost without it); Still Lost's hidden passage is only a shortcut (nothing is lost)",p4.length===1&&p4[0].flagLost&&p2.length===1&&!p2[0].flagLost&&!p2[0].keyLost&&p2[0].allLost<=1,JSON.stringify(r.bridge));
+ ck("a completely hidden passage in Daylight is required (the flag is lost without it); Still Lost's hidden passage is only a shortcut (nothing is lost)",p4.length===1&&p4[0].flagLost&&p2.length===2&&p2.every(q=>!q.flagLost&&!q.keyLost&&q.allLost<=1),JSON.stringify(r.bridge));
  ck("Hide and Seek: nearly the whole path is veiled (at least 90% of its open tiles)",r.veil3/r.open3>=0.9,r.veil3+"/"+r.open3);
  await pg.close();}
 // 3. the shortest path, twice at each frame rate (through the hidden doors, the hidden passage, the key and the locked door)

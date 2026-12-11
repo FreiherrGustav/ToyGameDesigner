@@ -45,13 +45,14 @@ const b=await chromium.launch({executablePath:"/opt/pw-browsers/chromium"});
    return out;function hazardCooldownOf(a){return a.hazardCooldown||0;}`));
  ck("a hidden trap looks different from open floor (holes hint at it); stepping on it hurts and lifts its cover",r3.hintVisible>=6&&r3.hurt&&r3.revealed&&errs.length===0,JSON.stringify(r3)+errs.join(";"));
  await pg.close();}
-// B. the locked door (Hide and Seek): blocked without the key, opens with it and leads into Daylight; covered like every door
+// B. the red Locked Door (Daylight, final southward stretch): blocked without the key, opens with it; visible (not covered)
 {const {pg,errs}=await page(b);
- const r=await pg.evaluate(f=>window.__ev(f)(),RUN(60,`start();step(secs(0.1));warpTo(2,20,3);step(secs(0.2));
-   K("ArrowRight",true);for(let i=0;i<secs(2);i++)step(1);rel();const blocked=rm()===2&&P().x/32<21.7;
-   keyChannelsUnlocked.red=true;K("ArrowRight",true);for(let i=0;i<secs(3)&&rm()===2;i++)step(1);rel();step(secs(0.4));
-   return {blocked,room:rm(),opened:Object.keys(lockedDoorsOpen).filter(k=>lockedDoorsOpen[k]).length};`));
- ck("red Locked Door: no key = blocked, with the key = opens and the doorway leads to Daylight",r.blocked&&r.room===3&&r.opened===1&&errs.length===0,JSON.stringify(r));await pg.close();}
+ const r=await pg.evaluate(f=>window.__ev(f)(),RUN(60,`start();step(secs(0.1));warpTo(3,25,3);step(secs(0.2));
+   K("ArrowDown",true);for(let i=0;i<secs(2);i++)step(1);rel();const blocked=rm()===3&&P().y/32<4.2;
+   keyChannelsUnlocked.red=true;K("ArrowDown",true);for(let i=0;i<secs(2);i++)step(1);rel();step(secs(0.4));
+   const open=Object.keys(lockedDoorsOpen).filter(k=>lockedDoorsOpen[k]).length;
+   return {blocked,passed:P().y/32>4.6,opened:open,covered:!!(rooms[3].frontPaint||{})["25,4"]};`));
+ ck("red Locked Door in Daylight: no key = blocked, with the key = opens and you walk on toward the flag; it is visible",r.blocked&&r.passed&&r.opened===1&&!r.covered&&errs.length===0,JSON.stringify(r));await pg.close();}
 // C. Reset to start (Build) and Play restart: key, locked door, covers
 {const {pg,errs}=await page(b);
  const r=await pg.evaluate(f=>window.__ev(f)(),`()=>{${LOAD}${PRE(60)}${HASH}
@@ -87,8 +88,8 @@ for(const FPS of [60]){
     if(nodeNow()!==found){fails++;if(fails>60)break;}
   }
   const unvisited=[...targets].filter(k=>!visited.has(k));
-  return {loops,fails,lives,end:playSessionEnded,visited:visited.size,targets:targets.size,unvisited:unvisited.length,sample:unvisited.slice(0,5),rooms:[...roomsSeen].sort().join(""),sec:+((gameNow()-t0)/1000).toFixed(0),keyed:!!keyChannelsUnlocked.red,locked:Object.keys(lockedDoorsOpen).filter(k=>lockedDoorsOpen[k]).length};`));
- ck(`${FPS} fps: full exploration: every open tile visited, key taken, locked door opened, no life lost, no stuck spot`,r.unvisited===0&&r.lives===3&&r.keyed&&r.locked===1&&r.rooms==="0123"&&errs.length===0,JSON.stringify(r)+errs.join(";"));
+  return {loops,fails,lives,end:playSessionEnded,visited:visited.size,targets:targets.size,unvisited:unvisited.length,sample:unvisited.slice(0,5),rooms:[...roomsSeen].sort().join(""),sec:+((gameNow()-t0)/1000).toFixed(0),here:nodeNow(),p01:(plan(nodeNow(),"0:3,1",true)||[]).length,p01n:(plan(nodeNow(),"0:3,1",false)||[]).length,haveNow:!!keyChannelsUnlocked.red,blueNow:!!keyChannelsUnlocked.blue,keyed:!!keyChannelsUnlocked.red,locked:Object.keys(lockedDoorsOpen).filter(k=>lockedDoorsOpen[k]).length};`));
+ ck(`${FPS} fps: full exploration: every open tile visited, key taken, locked door opened, no life lost, no stuck spot`,r.unvisited===0&&r.lives===3&&r.keyed&&r.locked===2&&r.rooms==="0123"&&errs.length===0,JSON.stringify(r)+errs.join(";"));
  await pg.close();}
 await b.close();
 console.log(`\n${pass} passed, ${fail} failed`);process.exit(fail?1:0);})();
