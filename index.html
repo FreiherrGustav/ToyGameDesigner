@@ -12756,6 +12756,206 @@
     ctx.fillStyle = "#6b4a2b"; ctx.fillRect(11, 3, 1, 4); ctx.fillStyle = "#ffb300"; ctx.fillRect(11, 1, 1, 2);       // a torch
   }
 
+  // ============== The Winding Halls: a top-down labyrinth across five linked rooms (existing pieces only) ==============
+  // Five fixed 24x18 rooms, gravity off, walls are Ground tiles, corridors one tile wide (the Great Hall in "Mind the Cart" is two). Each room is a maze
+  // generated here from a fixed seed (a recursive backtracker plus two loops), so the layout is the same every time. Rooms join through Door tiles
+  // set into the border, so walking off one edge arrives at the same spot on the next room's opposite edge:
+  //   Lost Already (start) --east--> Still Lost --south--> Mind the Cart --west--> Key Corner --north--> back to Lost Already   (a loop of four)
+  //   Mind the Cart --east, through the red Locked Door--> Daylight (the flag)
+  // The red key lies at the far end of a dead end in Key Corner. Dead ends hold visible spikes, mines or lava (or a Heart, or a bomb
+  // that blows a cracked wall open for a shortcut). The only mover is a scooter that races up and down the Great Hall.
+  // WH-GEN-START
+  function whRng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  // A spanning maze over `cells` ([x,y]; neighbors are 2 apart along an axis), grown from `from`. Returns the passages as [x1,y1,x2,y2] cell pairs;
+  // `loops` extra passages are knocked through afterwards so a few routes come back on themselves.
+  function whMaze(cells, seed, loops, from) {
+    const rnd = whRng(seed), key = (x, y) => x + "," + y, set = new Set(cells.map(c => key(c[0], c[1])));
+    const nbrs = (x, y) => [[x + 2, y], [x - 2, y], [x, y + 2], [x, y - 2]].filter(n => set.has(key(n[0], n[1])));
+    const seen = new Set([key(from[0], from[1])]), stack = [from], edges = [], have = new Set();
+    const ek = (a, b, c, d) => (a < c || (a === c && b < d)) ? a + "," + b + ">" + c + "," + d : c + "," + d + ">" + a + "," + b;
+    while (stack.length) {
+      const [x, y] = stack[stack.length - 1], opts = nbrs(x, y).filter(n => !seen.has(key(n[0], n[1])));
+      if (!opts.length) { stack.pop(); continue; }
+      const n = opts[Math.floor(rnd() * opts.length)];
+      seen.add(key(n[0], n[1])); edges.push([x, y, n[0], n[1]]); have.add(ek(x, y, n[0], n[1])); stack.push(n);
+    }
+    const cand = [];
+    cells.forEach(([x, y]) => nbrs(x, y).forEach(n => { if ((n[0] > x || n[1] > y) && !have.has(ek(x, y, n[0], n[1]))) cand.push([x, y, n[0], n[1]]); }));
+    for (let i = 0; i < loops && cand.length; i++) { const e = cand.splice(Math.floor(rnd() * cand.length), 1)[0]; edges.push(e); }
+    return edges;
+  }
+  // Steps from `src` to every cell over the passages (plus any extra [x,y,x,y] links), and each cell's neighbors.
+  function whDist(edges, src) {
+    const adj = new Map(), key = (x, y) => x + "," + y, add = (a, b) => { if (!adj.has(a)) adj.set(a, []); adj.get(a).push(b); };
+    edges.forEach(e => { const a = key(e[0], e[1]), b = key(e[2], e[3]); add(a, b); add(b, a); });
+    const d = new Map([[key(src[0], src[1]), 0]]), q = [key(src[0], src[1])];
+    while (q.length) { const c = q.shift(); (adj.get(c) || []).forEach(n => { if (!d.has(n)) { d.set(n, d.get(c) + 1); q.push(n); } }); }
+    return { d, adj };
+  }
+  // WH-GEN-END
+  function buildWindingHallsGame() {
+    // ---- look: five moods so the rooms can be told apart at a glance (sand, teal, plum, moss, gold)
+    const PAL = [
+      { wall: ["#9a7b4f", "#5f4a2c", "#b89868"], floor: ["#3a301f", "#33291a", "#3f3423"] },
+      { wall: ["#4f8a8b", "#2f5758", "#74b0b0"], floor: ["#1e3235", "#1a2d30", "#223a3d"] },
+      { wall: ["#7a5a8a", "#4a3556", "#9d7fae"], floor: ["#2c2236", "#271e30", "#32273d"] },
+      { wall: ["#5f8a4f", "#3a5a30", "#82ad70"], floor: ["#1f3020", "#1b2b1c", "#243725"] },
+      { wall: ["#c9a23f", "#8a6a1c", "#e6c566"], floor: ["#4a3d18", "#43371a", "#51431d"] }
+    ];
+    PAL.forEach((p, i) => {
+      groundTileDefs["whWall" + i] = { name: "hall wall", geometry: "solid", modifier: "indestructible", frameMs: 0,
+        frames: [bdArt((x, y) => (y === 0 || y === 4) ? p.wall[1] : (x + (y > 4 ? 4 : 0)) % 8 === 0 ? p.wall[1] : (y === 1 || y === 5) ? p.wall[2] : p.wall[0])] };
+      ["a", "b", "c"].forEach((v, k) => { backgroundTileDefs["whFloor" + i + v] = { name: "hall floor", hidden: true,
+        art: bdArt((x, y) => (v === "a" && (x + y) % 7 === 0) ? p.floor[2] : (v === "b" && (x * 3 + y * 5) % 11 === 0) ? p.floor[1] : (y === 7 || x === 7) ? p.floor[1] : p.floor[0]) }; });
+    });
+    groundTileDefs.whCrack = { name: "cracked wall", geometry: "solid", modifier: "none", frameMs: 0,
+      frames: [bdArt((x, y) => ((x === 3 && y >= 1 && y <= 4) || (x === 4 && y >= 3 && y <= 6) || (x === 2 && y === 5)) ? "#2a2218" : (y === 0 || y === 4) ? "#8a6a1c" : (x + (y > 4 ? 4 : 0)) % 8 === 0 ? "#8a6a1c" : (y === 1 || y === 5) ? "#e6c566" : "#c9a23f")] };
+    backgroundTileDefs.whHall = { name: "hall runner", hidden: true, art: bdArt((x, y) => (x === 0 || x === 7) ? "#d9a441" : (y % 4 === 0 && x > 1 && x < 6) ? "#9a2c3c" : "#7a2230") };
+    let TH = 0;
+    const wall = (x, y) => { board[y][x] = gameplayKey("solid", "indestructible"); groundSkinBoard[y][x] = "whWall" + TH; groundSkinRotationBoard[y][x] = 0; backgroundBoard[y][x] = null; };
+    const open = (x, y, hall) => { board[y][x] = null; groundSkinBoard[y][x] = null; backgroundBoard[y][x] = hall ? "whHall" : "whFloor" + TH + "abc"[Math.floor(bdHash(x, y, 11) * 3)]; };
+    const hazard = (x, y, skin) => { board[y][x] = gameplayKey("none", "lethal"); groundSkinBoard[y][x] = skin; groundSkinRotationBoard[y][x] = 0; };
+    const room = (name, th) => {
+      const r = createEmptyRoom(name);
+      rooms.push(r); activateRoom(r.id); TH = th;      // gravity stays off (a new room's default): this is a top-down maze
+      for (let y = 0; y < 18; y++) for (let x = 0; x < 24; x++) wall(x, y);
+      return r;
+    };
+    const key = (x, y) => x + "," + y, parse = k => k.split(",").map(Number);
+    const cellsOf = (xs, ys) => { const out = []; ys.forEach(y => xs.forEach(x => out.push([x, y]))); return out; };
+    const ODD = (a, b) => { const r = []; for (let v = a; v <= b; v += 2) r.push(v); return r; };
+    const G = cellsOf(ODD(1, 21), ODD(1, 15));
+    const carve = (cells, edges, hall) => { cells.forEach(([x, y]) => open(x, y, hall)); edges.forEach(e => open((e[0] + e[2]) / 2, (e[1] + e[3]) / 2, hall)); };
+    const degrees = edges => { const m = new Map(); edges.forEach(e => [key(e[0], e[1]), key(e[2], e[3])].forEach(k => m.set(k, (m.get(k) || 0) + 1))); return m; };
+    // dead ends (cells with one way in) that aren't special, farthest from `from` first
+    const deadEnds = (edges, from, special) => {
+      const d = whDist(edges, from).d, dg = degrees(edges), out = [];
+      dg.forEach((n, k) => { if (n === 1 && !special.has(k)) out.push(k); });
+      return out.sort((a, b) => d.get(b) - d.get(a) || (a < b ? -1 : 1)).map(parse);
+    };
+    const door = (x, y) => { board[y][x] = gameplayKey("door", "none"); };
+    const at = (cx, cy) => ({ x: cx * TILE + 5, y: cy * TILE + 5 });
+    const link = (ra, ax, ay, rb, bx, by, arriveA, arriveB) => {   // two doors, each arriving next to the other one
+      doorLinks[roomCellKey(ra.id, ax, ay)] = { toRoomId: rb.id, toX: arriveB[0], toY: arriveB[1] };
+      doorLinks[roomCellKey(rb.id, bx, by)] = { toRoomId: ra.id, toX: arriveA[0], toY: arriveA[1] };
+    };
+    const SPK = "lthSpike", MINE = "lthMine", LAVA = "lthLava";
+
+    // ---- Room 1: Lost Already (start top-left; doors: east to Still Lost, south to Key Corner)
+    const r1 = room("Lost Already", 0);
+    {
+      const ed = whMaze(G, 36, 2, [1, 1]);
+      carve(G, ed);
+      open(22, 3); open(19, 16); door(23, 3); door(19, 17);
+      const sp = new Set(["1,1", "19,15", "21,3"]);
+      deadEnds(ed, [1, 1], sp).slice(0, 4).filter((c, i) => i % 2 === 0).forEach(([x, y], i) => hazard(x, y, i ? MINE : SPK));
+      placeExampleActor(playerDefId, 1, 1);
+      Object.assign(r1.startPos, at(1, 1));
+    }
+    snapshotCurrentRoomState();
+
+    // ---- Room 2: Still Lost (the wrong turn: a Heart in one dead end, lava and a mine in others)
+    const r2 = room("Still Lost", 1);
+    {
+      const ed = whMaze(G, 32, 2, [1, 3]);
+      carve(G, ed);
+      open(7, 16); door(0, 3); door(7, 17);
+      const sp = new Set(["1,3", "7,15"]);
+      const de = deadEnds(ed, [1, 3], sp);
+      placeExampleActor("colHeart", de[0][0], de[0][1]);
+      [[de[1], LAVA], [de[3], MINE]].forEach(([c, s]) => { if (c) hazard(c[0], c[1], s); });
+      Object.assign(r2.startPos, at(1, 3));
+    }
+    snapshotCurrentRoomState();
+
+    // ---- Room 3: Mind the Cart (two mazes split by the Great Hall, where a scooter races up and down; the red Locked Door leads east)
+    const r3 = room("Mind the Cart", 2);
+    {
+      const Wc = cellsOf(ODD(1, 9), ODD(1, 15)), Ec = cellsOf([14, 16, 18, 20, 22], ODD(1, 15));
+      const ew = whMaze(Wc, 1, 2, [1, 15]), ee = whMaze(Ec, 9, 2, [22, 15]);
+      carve(Wc, ew); carve(Ec, ee);
+      for (let y = 1; y <= 16; y++) { open(11, y, true); open(12, y, true); }
+      [3, 9, 13].forEach(y => { open(10, y); open(13, y); });                              // three ways into the hall from each side
+      door(7, 0); door(0, 15);
+      board[15][22] = gameplayKey(LOCKED_DOOR_GEOMETRY, "none"); colorBoard[15][22] = "red"; door(23, 15);
+      const spw = new Set(["1,15", "7,1", "9,3", "9,9", "9,13"]), spe = new Set(["22,15", "14,3", "14,9", "14,13"]);
+      const dw = deadEnds(ew, [1, 15], spw), de = deadEnds(ee, [22, 15], spe);
+      if (dw[0]) hazard(dw[0][0], dw[0][1], MINE);
+      if (de[0]) hazard(de[0][0], de[0][1], SPK);
+      placeExampleActor("mvScooter", 11, 1);
+      Object.assign(r3.startPos, at(7, 1));
+    }
+    snapshotCurrentRoomState();
+
+    // ---- Room 4: Key Corner (the red key is at the far end of the longest dead end; lava in two others)
+    const r4 = room("Key Corner", 3);
+    {
+      const ed = whMaze(G, 1, 2, [19, 1]);
+      carve(G, ed);
+      open(22, 15); door(19, 0); door(23, 15);
+      const dN = whDist(ed, [19, 1]).d, dE = whDist(ed, [21, 15]).d, dg = degrees(ed);
+      let best = 0, kc = null;
+      dg.forEach((n, k) => { if (n === 1 && k !== "19,1" && k !== "21,15") { const a = dN.get(k), b = dE.get(k); if (Math.min(a, b) >= 26 && a + b > best) { best = a + b; kc = k; } } });
+      const [kx, ky] = parse(kc);
+      placeExampleActor("colKey", kx, ky).channel = "red";
+      const sp = new Set(["19,1", "21,15", kc]);
+      deadEnds(ed, [19, 1], sp).slice(0, 3).filter((c, i) => i !== 1).forEach(([x, y]) => hazard(x, y, LAVA));
+      Object.assign(r4.startPos, at(19, 1));
+    }
+    snapshotCurrentRoomState();
+
+    // ---- Room 5: Daylight (the flag is at the far end; a bomb in a dead end blows a cracked wall open for a shortcut; a spike dead end)
+    const r5 = room("Daylight", 4);
+    {
+      const ed = whMaze(G, 8564, 2, [1, 15]);
+      carve(G, ed);
+      door(0, 15);
+      const dW = whDist(ed, [1, 15]), dg = degrees(ed);
+      let bf = 0, fc = null;
+      dW.d.forEach((v, k) => { if (v > bf && dg.get(k) === 1) { bf = v; fc = k; } });
+      const [fx, fy] = parse(fc), dFl = whDist(ed, [fx, fy]).d;
+      let bestGain = 0, sc = null;
+      dg.forEach((n, k) => {
+        if (n !== 1 || k === fc || k === "1,15") return;
+        const [dx, dy] = parse(k);
+        [[2, 0], [-2, 0], [0, 2], [0, -2]].forEach(([a, b]) => {
+          const ex = dx + a, ey = dy + b, ke = key(ex, ey);
+          if (ex < 1 || ex > 21 || ey < 1 || ey > 15 || !dW.d.has(ke) || (dW.adj.get(k) || []).includes(ke)) return;
+          const gain = bf - (dW.d.get(k) + 1 + dFl.get(ke));
+          if (gain > bestGain) { bestGain = gain; sc = { dx, dy, wx: dx + a / 2, wy: dy + b / 2 }; }
+        });
+      });
+      board[fy][fx] = gameplayKey("goal", "none");
+      if (sc) {
+        board[sc.wy][sc.wx] = gameplayKey("solid", "none"); groundSkinBoard[sc.wy][sc.wx] = "whCrack";   // the cracked wall (the only wall a blast can clear)
+        const bomb = placeExampleActor(CARRY_BOMB2_DEF_ID, sc.dx, sc.dy);   // a bomb actor, not a tile: Build mode's Reset puts a bomb that went off back
+        bomb.fuseArmed = false; bomb.fuseRemainingMs = BOMB_FUSE_MS; bomb.fuseTimerId = null; bomb.fuseStartedAt = 0;   // the same fields a spawned bomb starts with
+      }
+      const sp = new Set(["1,15", fc, sc ? key(sc.dx, sc.dy) : ""]);
+      deadEnds(ed, [1, 15], sp).slice(0, 2).forEach(([x, y], i) => { if (i === 0) hazard(x, y, SPK); });
+      Object.assign(r5.startPos, at(1, 15));
+    }
+    snapshotCurrentRoomState();
+
+    // ---- the doors (every pair arrives next to the door at the other end, so walking off an edge continues on the same row or column)
+    link(r1, 23, 3, r2, 0, 3, [22, 3], [1, 3]);
+    link(r2, 7, 17, r3, 7, 0, [7, 16], [7, 1]);
+    link(r3, 0, 15, r4, 23, 15, [1, 15], [22, 15]);
+    link(r4, 19, 0, r1, 19, 17, [19, 1], [19, 16]);
+    link(r3, 23, 15, r5, 0, 15, [22, 15], [1, 15]);
+    activateRoom(r1.id);
+    return r1;
+  }
+  function drawWindingHallsIcon(ctx) {
+    ctx.fillStyle = "#3a301f"; ctx.fillRect(0, 0, 24, 24);
+    ctx.fillStyle = "#9a7b4f";
+    [[0, 0, 24, 2], [0, 22, 24, 2], [0, 0, 2, 24], [22, 0, 2, 24], [6, 2, 2, 12], [6, 12, 10, 2], [14, 6, 2, 8], [10, 6, 6, 2], [10, 16, 2, 6], [16, 18, 6, 2], [2, 18, 6, 2]].forEach(([x, y, w, h]) => ctx.fillRect(x, y, w, h));
+    ctx.fillStyle = "#5f4a2c"; ctx.fillRect(0, 22, 24, 2); ctx.fillRect(22, 0, 2, 24);
+    ctx.fillStyle = "#e53935"; ctx.fillRect(3, 3, 3, 3); ctx.fillStyle = "#ffd54f"; ctx.fillRect(4, 4, 1, 1);          // the hero
+    ctx.fillStyle = "#ffb300"; ctx.fillRect(18, 9, 3, 2); ctx.fillRect(20, 11, 1, 3);                                   // a key
+    ctx.fillStyle = "#43a047"; ctx.fillRect(18, 3, 2, 3); ctx.fillStyle = "#e91e63"; ctx.fillRect(15, 3, 3, 2);         // the flag
+  }
+
   // ============== Mousecop's Garden (v2.61): a wrap-around garden chase ==============
   // One 24x18 room, gravity off, wrap on both axes. Stage 1: the hedges, lawn, paths and flowers only.
   // Hedge blocks are small and isolated with 3-wide lanes between them (a chaser steers straight at the hero and
@@ -12931,6 +13131,7 @@
     { id: "tilt-tower", name: "Tilt Tower", builder: buildTiltTowerGame, draw: drawTiltTowerIcon },
     { id: "one-little-push", name: "One Little Push", builder: buildOneLittlePushGame, draw: drawOneLittlePushIcon },
     { id: "down-in-the-keep", name: "Down in the Keep", builder: buildDownInTheKeepGame, draw: drawDownInTheKeepIcon },
+    { id: "the-winding-halls", name: "The Winding Halls", builder: buildWindingHallsGame, draw: drawWindingHallsIcon },
   ];
   function renderSamplesModal() {
     const grid = document.getElementById("samplesGrid");
