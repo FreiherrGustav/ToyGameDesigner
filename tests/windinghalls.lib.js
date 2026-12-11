@@ -22,18 +22,18 @@ module.exports.PRE=(FPS)=>`
  const rm=()=>rooms.findIndex(r=>r.id===currentRoomId);
  const start=()=>{${"loadExampleGame(SAMPLE_GAMES.find(s=>s.id===\"the-winding-halls\").builder,\"x\",{skipConfirm:true});"}enterPlayMode();playReadyUntil=null;roomTransition=null;};
  const R=()=>rooms;const idxOf={};rooms.forEach((r,i)=>idxOf[r.id]=i);
- const bd=(i)=>i===rm()?board:rooms[i].board;
- const cls=(i,x,y)=>{if(x<0||y<0||x>=24||y>=18)return "wall";const k=bd(i)[y][x];if(!k)return "open";const [g,m]=k.split(":");if(g==="solid")return "wall";if(g==="door")return "door";if(g==="lockeddoor")return "locked";if(g==="goal")return "goal";if(g.startsWith("bomb"))return "bomb";if(m==="lethal")return "hazard";return "other";};
- const keyOf=(i,x,y)=>i+":"+x+","+y;const parseK=k=>{const [i,xy]=k.split(":");const [x,y]=xy.split(",").map(Number);return {i:+i,x,y};};
+ const bd=(i)=>i===rm()?board:rooms[i].board;const bd2=(i)=>i===rm()?actors:rooms[i].actors;
+ const WID=(i)=>rooms[i].cameraMode==="follow"?72:24;const cls=(i,x,y)=>{if(x<0||y<0||x>=WID(i)||y>=18)return "wall";const k=bd(i)[y][x];if(!k)return "open";const [g,m]=k.split(":");if(g==="solid")return "wall";if(g==="door")return "door";if(g==="lockeddoor")return "locked";if(g==="goal")return "goal";if(g.startsWith("bomb"))return "bomb";if(m==="lethal")return "hazard";return "other";};
+ const keyOf=(i,x,y)=>i+":"+x+","+y;const KEYN=(()=>{for(let i=0;i<rooms.length;i++){const a=bd2(i).find(a=>a.defId==="colKey");if(a)return i+":"+Math.floor((a.x+11)/32)+","+Math.floor((a.y+11)/32);}})();const FLAG=(()=>{for(let i=0;i<rooms.length;i++)for(let y=0;y<18;y++)for(let x=0;x<WID(i);x++)if(bd(i)[y][x]==="goal:none")return keyOf(i,x,y);})();const parseK=k=>{const [i,xy]=k.split(":");const [x,y]=xy.split(",").map(Number);return {i:+i,x,y};};
  const links=()=>{const L={};Object.keys(doorLinks).forEach(k=>{const [rid,xy]=k.split(":");const [x,y]=xy.split(",").map(Number);const l=doorLinks[k];L[keyOf(idxOf[rid],x,y)]=keyOf(idxOf[l.toRoomId],l.toX,l.toY);});return L;};
  const walkable=(i,x,y,haveKey)=>{const c=cls(i,x,y);return c==="open"||c==="door"||c==="goal"||(c==="locked"&&haveKey);};
- const isHall=(i,x,y)=>i===2&&(x===11||x===12)&&y>=1&&y<=16;
+ const isHall=()=>false;
  const plan=(from,to,haveKey)=>{const L=links();const prev=new Map([[from,null]]);const q=[from];while(q.length){const c=q.shift();if(c===to)break;const {i,x,y}=parseK(c);
    const nb=[];[[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx,dy])=>{if(dy&&isHall(i,x,y))return;if(dy&&isHall(i,x+dx,y+dy)&&!isHall(i,x,y)&&false)return;if(walkable(i,x+dx,y+dy,haveKey))nb.push(keyOf(i,x+dx,y+dy));});if(L[c])nb.push(L[c]);
    nb.forEach(n=>{if(!prev.has(n)){prev.set(n,c);q.push(n);}});}
    if(!prev.has(to))return null;const p=[];let c=to;while(c){p.push(c);c=prev.get(c);}return p.reverse();};
  const hc=()=>({x:P().x+P().w/2,y:P().y+P().h/2});
- const scooter=()=>actors.find(a=>a.defId==="mvScooter");
+ const scooter=()=>null;
  // is it safe to enter the Great Hall at row y right now? (the scooter must be well clear above and already past below)
  const hallSafe=(y)=>{const s=scooter();if(!s)return true;const rel=((s.y-y*32)%576+576)%576;return rel>=80&&rel<=576-256;};
  // walk to a tile centre along one axis (the other axis is already aligned within a few px)

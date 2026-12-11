@@ -6467,6 +6467,47 @@ an exported-game playthrough, Firefox.
 
 `tests/den.lair2.patch.js` (run on a fresh `examples/monsters-den-lair.json`, then re-embed as `MONSTERS_DEN_PROJECT`) changes the built-in sample's puzzle. **Lair:** three plates in three colors, each holding its own full-height Gate, the three Gates in series before the door (yellow x19, orange x20, green x21), so the door is only reachable while all three are held at once: an **orange plate** by the start (x1), the **yellow weight pad** (x11-12, before the one-tile step), and the **idol on a green plate in a niche over the tunnel's middle tooth** (16,13). The two crates (now at x2 and x4, hero between them at x3) go on the orange and yellow plates; the idol is the third weight. **Deliberate trade-off:** the old idol swap is gone (two crates cannot also replace the idol, so the third weight has to be the idol). Taking the idol (jump into the niche) drops the green Gate for good: restart is the only recovery, and a kid mashing jump while crossing the tunnel can do it by accident (the bot did at 144 fps). The orange plate's crate is dropped facing left at x of about 1.7-2.7 (the wall is on its other side); the pad crate is carried over the bridge as before. Verified by scripted teleports at 30/60/144 fps: all three held gets through to the Den; missing orange stops at the orange gate; missing yellow stops at the yellow gate; idol taken closes the green gate. **Not done:** a full human-style run, and no recovery path if the idol is taken. **Den:** one extra crate at (14,15) in the bottom hall below the green gates (top-down, no gravity). Earlier Lair sections (idol swap, weight pad) are history.
 
+## Paint in front: secret doors and passages, and the rebuilt Winding Halls
+
+Direct request, after a Winding Halls review in which the doors turned out to be hidden by accident (the wall skin was left on the Door cells; the editor
+refuses that on purpose, see `a door never carries a named ground skin`): make the effect a real, kid-available feature instead of a sample-only cheat.
+
+**The feature.** The Paint tab has an "in front" toggle (`#paintFrontRow`, `paintInFront`, off by default, never saved). Paint laid down while it is on is
+flagged in `room.frontPaint` (`{ "x,y": 1 }`, a sparse per-room map exactly like `room.gravButtons`: it rides along in undo, autosave, JSON save/load, the Play
+snapshot and the export's `GAME_DATA` because rooms are cloned wholesale; `duplicateRoom` copies it; an old save has none and loads fine). Painting a cell
+with the toggle off clears its flag, and Erase clears it last (an object first, then the Paint and its cover). Nothing about what anything does changes:
+this is drawing only (no physics, no new rule, no scripting).
+- **Drawing.** `renderFrontPaint` (called after `renderActors` at the three `renderWorld` sites, so the cover also hides characters; the room-transition fade
+  passes the departing room's map and id) draws the cell's Paint picture a second time on top of everything. Transparent pixels in the picture are real gaps
+  (`null` pixels) that show whatever is underneath, so a cover with holes hints at, or lets you follow, what it hides. The first draw (behind objects) is the
+  ordinary Paint pre-pass, so the picture is drawn behind and in front.
+- **Reveal.** In Play, when the hero (box widened by 3px, so a blocked Locked Door counts) touches a covered cell that holds an object (any tile that is not a
+  plain or indestructible solid: doors, Locked Doors, traps, hazards, lethal ground, plates, goals...) the cover lifts for `FRONT_REVEAL_MS` (700ms, game clock, so
+  Pause freezes it) and then comes back: objects stay hidden until activated, then show that you did walk through a door. A covered cell with nothing in it
+  (a hidden passage) never lifts, and the hero is hidden while inside it. State is `frontRevealAt` (visual only, never saved; reset with the transient state).
+- **Build mode** draws covers at 40% opacity with a gold outline so they can still be found and edited.
+- **Not folded in:** Surprise Me and Try me know nothing about covers (their `exact`/serializer paths don't write or read `frontPaint`); Make a Mess's "Give me
+  scenery" clears the flag on a cell it overwrites; its lava/earthquake move tiles but not covers. Animated Paint would also play in front (it shares the art path);
+  kids can't draw animated Paint yet, by design (paid tier).
+- Export: `hotFrontPaint`, `renderFrontPaint` in `runtimeFunctions`, a `FRONT_REVEAL_MS` constants line, `frontRevealAt` declared in the template.
+
+**The Winding Halls, rebuilt** (four rooms; the scooter and the bomb shortcut are gone, so the sample now uses no Movers, which are paid-tier only).
+- **Lost Already** (fixed, start): a maze with visible spikes and mines at dead ends. **Still Lost** (72 wide, Follow camera): the red key is in the longest
+  detour off the way from the entrance to the exit; one loop passage is covered wall-art (a hidden shortcut, nothing needs it); seven hidden traps (four at the
+  tips of dead ends, three on loop passages so the way round is always open); a Heart. **Hide and Seek** (fixed): every open tile of the path (177 of 177) is a
+  brick-looking veil with eight pinholes, so the hero shows through as dots; three traps at dead ends under a floor-coloured cover with holes; the red Locked
+  Door and the exit Door are covered. **Daylight** (72 wide): the flag at the farthest dead end, reachable only through a completely hidden passage (a covered
+  open cell on a bridge of the maze; without it the flag side is unreachable), three hidden traps, one visible lava, a Heart. Every Door tile and the Locked Door
+  is covered by wall-art (`whCover<n>`), carries no skin, and arrives one cell inside the next room.
+- **Generation.** The same seeded maze (`whMaze`: a recursive backtracker plus loops) builds all four; the key is chosen as the longest detour, the hidden
+  shortcut as the loop passage that saves the most steps, and Daylight's seed is searched (3 up to 79) until the start-to-flag path has a bridge in its 50-75% stretch.
+- **Measured.** `tests/windinghalls.test.js` (11 checks) and `tests/windinghalls2.test.js`: every walkable tile is reachable once keyed, the flag is not without
+  the key, nothing is a dead trap (from every tile the start and the flag stay reachable), the hidden passage in Daylight is required and the one in Still Lost is
+  not; the shortest path (about 795 tiles, 116 s of game time, key at about 42 s) wins with all 3 lives, twice each at 30, 60 and 144 fps; a full exploration of
+  every open tile (1,455 tiles, about 15 minutes of game time) costs no life. A human first-time run is a guess: several minutes. At a 4x CPU throttle Hide and Seek (180 covers) runs at 48 fps and Still Lost at 54 fps (60 fps unthrottled). Regression: every other sample is frame-identical to the previous build (`gravdir.test.js`, 94/95: only this sample differs), landing 39, layout 35. Not tested: Firefox, a person playing it, touch.
+- **Tests for the feature:** `node tests/frontpaint.test.js` (12 checks: the toggle, painting, Build outline, Play look, a covered hero, erase, undo, save, old
+  save, Duplicate Room, an exported game).
+
 ## Git / commit conventions
 
 - One file changes almost every commit: `index.html`. Commit messages so
