@@ -41,10 +41,10 @@ const parse = reqs => reqs.map(r => { const m = COUNT.exec(r.url); return m ? de
   // ---------- A: full session, network capture ----------
   {
     const o = await open(b, HOOKED, "?study=1"); const p = o.page;
-    await p.click("#landingShowBtn"); await p.waitForTimeout(1500);                 // tutorial_started (+ step 0)
+    await p.click('#landingShowBtn'); await p.click('#learnTile_build'); await p.waitForTimeout(1500);                 // tutorial_started (+ step 0)
     await p.click("#tutClose"); await p.waitForTimeout(1800);                        // tutorial_quit
     await p.click("#homeLogo"); await p.waitForTimeout(800);
-    await p.click("#landingShowBtn"); await p.waitForTimeout(1500);
+    await p.click('#landingShowBtn'); await p.click('#learnTile_build'); await p.waitForTimeout(1500);
     await sleep(2600); await ev(p, "()=>finishTutorial()"); await p.waitForTimeout(1500); // tutorial_finished (no close click for >2.5 s)
     await p.click("#homeLogo"); await p.waitForTimeout(800);
     await p.click("#landingPlayBtn"); await p.waitForTimeout(500);                    // landing_choice samples

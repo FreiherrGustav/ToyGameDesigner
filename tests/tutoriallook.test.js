@@ -33,7 +33,7 @@ const GROUND = LABEL === 'before' ? 'solid' : 'grass';
 
   for (const [w, h] of [[1366, 768], [1920, 1080]]) {
     // happy path on a blank project
-    const p = await open(w, h); await p.click('#landingShowBtn'); await settle(p);
+    const p = await open(w, h); await p.click('#landingShowBtn'); await p.click('#learnTile_build'); await settle(p);
     let i = await p.evaluate(() => __t.info());
     if (LABEL !== 'before') ok(i.sky > 100 && i.real === 0, w + ': sky backdrop at tutorial start ' + JSON.stringify(i)); else ok(i.sky === 0, w + ': (before) no sky');
     ok(onRect(await ring(p), await rectOf(p, sw)), w + ': first ring on the ' + GROUND + ' swatch'); await shot(p, `${LABEL}-first-${w}`);
@@ -59,7 +59,7 @@ const GROUND = LABEL === 'before' ? 'solid' : 'grass';
   if (LABEL !== 'before') {
     const [w, h] = [1366, 768];
     // out of order: goal and enemy first, then a plain solid swatch is also accepted for ground
-    { const p = await open(w, h); await p.click('#landingShowBtn'); await settle(p);
+    { const p = await open(w, h); await p.click('#landingShowBtn'); await p.click('#learnTile_build'); await settle(p);
       await pick(p, '#modeObject', '#fixtureSwatches .swatch[data-name="goal"]'); await click(p, 12, 11); await settle(p);
       ok((await p.evaluate(() => __t.info())).step === 'ground', 'out of order: ground still first');
       await pick(p, '#modeGround', '#groundSwatches .swatch[data-name="plain block"]'); await settle(p);
@@ -71,7 +71,7 @@ const GROUND = LABEL === 'before' ? 'solid' : 'grass';
       const p = await open(w, h, null, '#t');
       if (busy) { await p.evaluate(() => { __t.place(3, 10); __t.save(); }); }
       const before = await p.evaluate(() => __t.cap());
-      await p.click('#homeLogo'); await settle(p); await p.click('#landingShowBtn'); await settle(p);
+      await p.click('#homeLogo'); await settle(p); await p.click('#landingShowBtn'); await p.click('#learnTile_build'); await settle(p);
       const i = await p.evaluate(() => __t.info()); ok(i.tut && i.sky > 100, `${how}/${busy ? 'busy' : 'blank'}: tutorial running with sky ` + JSON.stringify(i));
       if (busy) ok(i.rooms.includes('Tutorial'), 'busy project gets its own Tutorial room');
       await pick(p, '#modeGround', sw); await drag(p, 2, 14, 12, 14); await settle(p);
@@ -80,7 +80,7 @@ const GROUND = LABEL === 'before' ? 'solid' : 'grass';
       ok(!p.errs.length, 'no errors ' + p.errs); await p.context().close(); }
     // reload in the middle of the tutorial: the saved project comes back, nothing of the tutorial is saved
     { const c = await b.newContext({ viewport: { width: w, height: h } }); const p = await open(w, h, c, '#t'); await p.evaluate(() => { __t.place(3, 10); __t.save(); });
-      const before = await p.evaluate(() => __t.cap()); await p.click('#homeLogo'); await settle(p); await p.click('#landingShowBtn'); await settle(p);
+      const before = await p.evaluate(() => __t.cap()); await p.click('#homeLogo'); await settle(p); await p.click('#landingShowBtn'); await p.click('#learnTile_build'); await settle(p);
       await pick(p, '#modeGround', sw); await drag(p, 2, 14, 12, 14); await p.waitForTimeout(4500); // longer than the autosave interval
       await p.goto('file://' + TMP + '#t'); await p.reload(); await p.waitForTimeout(600);
       const i = await p.evaluate(() => __t.info()); ok(!i.tut && i.tiles === 1 && i.grass === 0 && i.rooms.length === 1, 'reload mid-tutorial: saved project back, no tutorial leftovers ' + JSON.stringify(i));

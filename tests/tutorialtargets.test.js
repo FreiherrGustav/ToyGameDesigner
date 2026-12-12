@@ -19,7 +19,7 @@ async function run(name, launcher, opts) {
     const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
     await p.goto('file:///tmp/tuttargets_hooked.html'); await p.waitForTimeout(500);
     const tag = `${name} ${w}x${h}`;
-    await p.click('#landingShowBtn'); await p.waitForTimeout(350);
+    await p.click('#landingShowBtn'); await p.click('#learnTile_build'); await p.waitForTimeout(350);
     // Check the current step's ring: the thing under it must exist, be on screen, not clipped by the palette or its fade, and not covered.
     const check = async (label, sel) => {
       const step = await p.evaluate(() => __t.stepName());

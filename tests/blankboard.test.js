@@ -80,12 +80,12 @@ fs.writeFileSync('/tmp/blank_hooked.html', src);
     await q.context().close(); }
 
   // 7. tutorial quit and finish
-  { const p = await mk(1366, 768, ''); await p.click('#landingShowBtn'); await p.waitForTimeout(600);
+  { const p = await mk(1366, 768, ''); await p.click('#landingShowBtn'); await p.click('#learnTile_build'); await p.waitForTimeout(600);
     let i = await info(p); ok(i.tut && i.real === 0 && i.sky > 100, 'tutorial room has the sky backdrop ' + JSON.stringify(i));
     await p.keyboard.press('Escape'); await p.waitForTimeout(300); i = await info(p); ok(!i.tut && i.tiles === 0 && i.actors === 0, 'quit: project as before ' + JSON.stringify(i));
     await home(p); await make(p); i = await info(p); ok(isStarter(i), 'after quit, Make a game still gives the starter board');
     await p.context().close();
-    const f = await mk(1366, 768, ''); await f.click('#landingShowBtn'); await f.waitForTimeout(600);
+    const f = await mk(1366, 768, ''); await f.click('#landingShowBtn'); await f.click('#learnTile_build'); await f.waitForTimeout(600);
     await f.evaluate(() => { for (let x = 2; x < 13; x++) __b.place(x, 14); __b.finish(); }); await f.waitForTimeout(300);
     i = await info(f); ok(!i.tut && i.tiles >= 11 && i.sky > 100, 'finish leaves the board with the sky ' + JSON.stringify(i));
     const cap = await f.evaluate(() => __b.cap()); await home(f); await make(f); ok(cap === await f.evaluate(() => __b.cap()), 'after finish, Make a game restores the tutorial board'); await shot(f, '7-after-finish'); await f.context().close(); }

@@ -681,6 +681,20 @@
   #tutLayer .tutArrow svg { display: block; width: 40px; height: 40px; shape-rendering: crispEdges; animation: tutBob 1.4s ease-in-out infinite; }
   @keyframes tutBob { 0% { transform: translateY(0); } 50% { transform: translateY(8px); } 100% { transform: translateY(0); } }
   #tutLayer.off .tutDim, #tutLayer.off .tutRing, #tutLayer.off .tutArrow { opacity: 0; }
+  #tutLayer.nodim .tutDim { display: none !important; }
+  #learnOverlay { position: fixed; inset: 0; background: rgba(10, 10, 14, 0.85); display: none; align-items: center; justify-content: center; z-index: 1000; }
+  #learnCard { background: var(--panel); border-radius: 12px; padding: 20px 24px; max-width: 560px; width: 90vw; max-height: 82vh; overflow-y: auto; box-shadow: 0 8px 24px rgba(0,0,0,0.5); }
+  #learnCard h2 { margin: 0; font-size: 18px; color: var(--accent); }
+  #learnHead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  #learnClose { background: none; border: none; color: var(--text); font-size: 22px; line-height: 1; cursor: pointer; padding: 2px 8px; }
+  #learnClose:hover { color: var(--accent); }
+  #learnGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 16px; }
+  #learnGrid .sampleTile { position: relative; font: inherit; color: inherit; }
+  #learnGrid .sampleTile .tick { position: absolute; top: 6px; right: 8px; font-size: 18px; font-weight: 800; color: #7be07b; }
+  #learnGrid .sampleTile .here { font-size: 11px; font-weight: 800; color: var(--accent); text-transform: uppercase; letter-spacing: .04em; }
+  #learnGrid .sampleTile.start { border-color: var(--accent); animation: learnPulse 1.6s ease-in-out infinite; }
+  @keyframes learnPulse { 0% { box-shadow: 0 0 0 0 var(--accent); } 100% { box-shadow: 0 0 0 8px rgba(255,255,255,0); } }
+  @media (prefers-reduced-motion: reduce) { #learnGrid .sampleTile.start { animation: none; } }
   #tutNote { position: fixed; z-index: 902; box-sizing: border-box; max-width: 270px; padding: 10px 14px 11px; border-radius: 10px; pointer-events: none;
     background: #fffdf5; color: #1b1b24; border: 3px solid var(--accent); box-shadow: 0 4px 14px rgba(0,0,0,0.45);
     font: 600 16px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; opacity: 0; transition: opacity 0.3s ease; }
@@ -16660,7 +16674,7 @@
     $("appTitle").textContent = APP_NAME;
     document.title = APP_NAME + " — a toy for making games";
     $("landingPlayBtn").addEventListener("click", openSamplesModal);
-    $("landingShowBtn").addEventListener("click", () => { endLanding(true); startShowMeHow(); });
+    $("landingShowBtn").addEventListener("click", () => { endLanding(true); openLearnCard({ fromTutorial: false }); });
     try { if (localStorage.getItem("toyGameDesigner.tutorialDone")) $("landingShowBtn").title = "Done once already"; } catch (e) { /* convenience only */ }
     $("landingMakeBtn").addEventListener("click", () => { const blank = !landingHadWork; endLanding(true); if (blank) loadStarterBoard(); });
     $("landingSurpriseBtn").addEventListener("click", () => { endLanding(true); $("surpriseBtn").click(); });
@@ -16750,7 +16764,7 @@
     const dims = layer.querySelectorAll(".tutDim"), ring = layer.querySelector(".tutRing"), arrow = layer.querySelector(".tutArrow");
     const now = tutNow(), dt = Math.max(0, Math.min(0.1, (now - (tutorial.lastDrawT || now)) / 1000));
     tutorial.lastDrawT = now;
-    if (!rect) { layer.classList.add("off"); return null; }
+    if (!rect) { layer.classList.add("off"); if (tutorial.lesson) tutorial.shown = null; return null; }
     layer.classList.remove("off");
     const sh = tutorial.shown;
     if (!sh || reducedMotion()) tutorial.shown = { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
@@ -16807,14 +16821,14 @@
     const el = document.getElementById("tutNote");
     if (!el) return;
     if (!text) { el.classList.remove("on"); return; }
-    const key = (text.t || "") + "|" + (text.b || "") + "|" + (withSkip ? 1 : 0);
+    const key = (text.t || "") + "|" + (text.b || "") + "|" + (withSkip ? 1 : 0) + "|" + (text.ok ? 1 : 0);
     if (el.dataset.key !== key) {
       el.dataset.key = key;
-      el.innerHTML = (text.t ? '<span class="nt"></span>' : "") + (text.b ? '<span class="nb"></span>' : "") + (withSkip ? '<span class="skip" role="button" tabindex="0">Skip</span>' : "");
+      el.innerHTML = (text.t ? '<span class="nt"></span>' : "") + (text.b ? '<span class="nb"></span>' : "") + ((withSkip || text.ok) ? '<span class="skip" role="button" tabindex="0">' + (text.ok ? "Got it" : "Skip") + '</span>' : "");
       if (text.t) el.querySelector(".nt").textContent = text.t;
       if (text.b) el.querySelector(".nb").textContent = text.b;
       const sk = el.querySelector(".skip");
-      if (sk) { const go = () => { if (tutorial && tutorial.curName) { tutorial.skipped[tutorial.curName] = true; } }; sk.addEventListener("click", go); sk.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } }); }
+      if (sk) { const go = () => { if (tutorial && tutorial.curName) { if (text.ok) (tutorial.acked = tutorial.acked || {})[tutorial.curName] = true; else tutorial.skipped[tutorial.curName] = true; } }; sk.addEventListener("click", go); sk.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } }); }
     }
     el.classList.add("on");
     if (!info) return; // holding: stay put
@@ -16847,7 +16861,7 @@
     if (!el) return;
     if (appMode !== "play") tutorial.keyed = false;
     const p = actors.find(a => a.isPlayer);
-    if (!step || step.name !== "win" || appMode !== "play" || tutorial.keyed || !p || playSessionEnded) { el.style.display = "none"; return; }
+    if (!step || (step.name !== "win" && step.name !== "run") || appMode !== "play" || tutorial.keyed || !p || playSessionEnded) { el.style.display = "none"; return; }
     const r = tutBoardRect({ x: p.x / TILE, y: p.y / TILE, w: p.w / TILE, h: p.h / TILE });
     el.style.display = "flex";
     const half = (el.offsetWidth || 120) / 2;
@@ -16902,6 +16916,8 @@
       if (prev && TUT_BUILD_STEPS.includes(prev)) tutorial.holdUntil = tutNow() + TUT_HOLD_MS;
     }
     if (tutNow() < tutorial.holdUntil) { tutDraw(null); tutNoteDraw(null, { t: "Nice!" }, false); tutKeyCue(null); return; }
+    const layerEl = document.getElementById("tutLayer");
+    if (layerEl) layerEl.classList.toggle("nodim", !!step.nodim);
     const t = step.target();
     const key = step.name + "|" + (t ? (t.sel || "cell") : "none");
     let rect = tutTargetRect(t);
@@ -16928,6 +16944,11 @@
       finishDelayMs: (opts && opts.finishDelayMs != null) ? opts.finishDelayMs : 700, hadPlayerElsewhere, origPlayerRoom: playerRoomId };
     tutorialActive = true;
     pushUndoSnapshot();
+    if (opts && opts.load) {
+      // a lesson brings its own level (the snapshot above lets Quit put the kid's project back)
+      tutorial.lesson = opts.lesson || {};
+      opts.load();
+    } else {
     // the tutorial's wanderer never hurts (quitting restores the snapshot, so the def goes back with it)
     { const wid = findDefaultActorDef("wanderer"); if (wid && actorDefs[wid]) actorDefs[wid].lethal = false; }
     if (isCanvasEmpty()) {
@@ -16940,6 +16961,7 @@
     }
     paintSkyBackdrop(backgroundBoard, roomCols()); // the same default sky and clouds as the starter board
     snapshotCurrentRoomState();
+    }
     tutorial.onFinish = opts && opts.onFinish;
     paintMode = "erase";
     renderRoomTabs(); renderAll(); fitCanvasAndAlign();
@@ -16989,7 +17011,7 @@
   // piece is picked, at a sensible empty board spot. A tab click selects that tab's last piece, so prep neutralizes
   // the selection (paintMode "erase" highlights nothing) to keep "swatch first" honest.
   const TUT_DONE_KEY = "toyGameDesigner.tutorialDone";
-  const TUT_BUILD_STEPS = ["ground", "ledge", "player", "enemy", "goal"], TUT_SKIPPABLE = ["ground", "ledge", "enemy"];
+  const TUT_BUILD_STEPS = ["ground", "ledge", "player", "enemy", "goal", "place"], TUT_SKIPPABLE = ["ground", "ledge", "enemy"];
   function tutNeutral() { paintMode = "erase"; renderAll(); }
   function tutShowTab(tabId, tab) {
     if (activeTab !== tab) { document.getElementById(tabId).click(); tutNeutral(); }
@@ -17079,8 +17101,147 @@
   ];
   window.addEventListener("click", (e) => { if (tutorial && tutorial.won && e.target.closest && e.target.closest("#modeObject")) tutorial.objClicked = true; }, true);
   function startShowMeHow() {
-    startTutorial(TUTORIAL_STEPS, { onFinish: () => { try { localStorage.setItem(TUT_DONE_KEY, "1"); } catch (e) { /* convenience only */ } } });
+    startTutorial(TUTORIAL_STEPS, { onFinish: () => { try { localStorage.setItem(TUT_DONE_KEY, "1"); } catch (e) { /* convenience only */ } setTimeout(() => openLearnCard({ next: true, fromTutorial: true }), 500); } });
   }
+
+  // ---- The "Show me how" card: one tile per lesson (a tick when done). The basic tutorial above is the first tile; each lesson loads
+  // one of the finished sample levels, takes one piece out, and walks the kid through putting it back; after Play it only hints.
+  const LEARN_PREFIX = "toyGameDesigner.lesson.";
+  function learnIsDone(l) { try { return !!localStorage.getItem(l.doneKey); } catch (e) { return false; } }
+  function learnMarkDone(l) { try { localStorage.setItem(l.doneKey, "1"); } catch (e) { /* convenience only */ } }
+  function drawLearnBuildIcon(ctx) {
+    ctx.fillStyle = "#7ec8ee"; ctx.fillRect(0, 0, 24, 24);
+    ctx.fillStyle = "#ffffff"; ctx.fillRect(3, 4, 6, 2); ctx.fillRect(5, 3, 4, 1); ctx.fillRect(15, 7, 5, 2);
+    ctx.fillStyle = "#5aa83a"; ctx.fillRect(0, 17, 24, 2); ctx.fillStyle = "#8b5e34"; ctx.fillRect(0, 19, 24, 5);
+    ctx.fillStyle = "#5aa83a"; ctx.fillRect(14, 14, 6, 3); ctx.fillStyle = "#8b5e34"; ctx.fillRect(14, 17, 6, 2);
+    ctx.fillStyle = "#e53935"; ctx.fillRect(4, 13, 4, 4); ctx.fillStyle = "#fff"; ctx.fillRect(5, 14, 1, 1);
+    ctx.fillStyle = "#222"; ctx.fillRect(17, 8, 1, 6); ctx.fillStyle = "#ffd54f"; ctx.fillRect(18, 8, 3, 2);
+  }
+  let learnFromTutorial = false;
+  const LEARN_LESSONS = [
+    { id: "build", name: "Build your first level", draw: drawLearnBuildIcon, doneKey: TUT_DONE_KEY, start: () => startShowMeHow() },
+    { id: "tilt", name: "Tilt Tower", draw: drawTiltTowerIcon, doneKey: LEARN_PREFIX + "tilt", start: () => startLesson(TILT_LESSON) }
+  ];
+  function closeLearnCard() { const o = document.getElementById("learnOverlay"); if (o) o.style.display = "none"; }
+  function openLearnCard(opts) {
+    learnFromTutorial = !!(opts && opts.fromTutorial);
+    let ov = document.getElementById("learnOverlay");
+    if (!ov) {
+      ov = document.createElement("div"); ov.id = "learnOverlay";
+      ov.innerHTML = '<div id="learnCard" role="dialog" aria-modal="true" aria-labelledby="learnTitle"><div id="learnHead"><h2 id="learnTitle"></h2><button id="learnClose" type="button" aria-label="Close" title="Close">✕</button></div><div id="learnGrid"></div></div>';
+      document.body.appendChild(ov);
+      ov.addEventListener("mousedown", e => { if (e.target === ov) closeLearnCard(); });
+      document.getElementById("learnClose").addEventListener("click", closeLearnCard);
+      window.addEventListener("keydown", e => { if (e.key === "Escape" && ov.style.display === "flex") { e.preventDefault(); e.stopPropagation(); closeLearnCard(); } }, true);
+    }
+    document.getElementById("learnTitle").textContent = (opts && opts.next) ? "What next?" : "Show me how";
+    const grid = document.getElementById("learnGrid");
+    grid.innerHTML = "";
+    const firstUndone = LEARN_LESSONS.find(l => !learnIsDone(l));
+    LEARN_LESSONS.forEach(l => {
+      const done = learnIsDone(l);
+      const tile = document.createElement("button");
+      tile.type = "button"; tile.className = "sampleTile" + (l.id === "build" && !done ? " start" : ""); tile.id = "learnTile_" + l.id; tile.title = l.name;
+      const cv = document.createElement("canvas"); renderSampleIcon(cv, l.draw);
+      const nm = document.createElement("div"); nm.className = "sampleName"; nm.textContent = l.name;
+      tile.appendChild(cv); tile.appendChild(nm);
+      if (l.id === "build" && !done) { const h = document.createElement("div"); h.className = "here"; h.textContent = "Start here"; tile.appendChild(h); }
+      if (done) { const k = document.createElement("div"); k.className = "tick"; k.textContent = "✓"; k.setAttribute("aria-label", "Done"); tile.appendChild(k); }
+      tile.addEventListener("click", () => { closeLearnCard(); l.start(); });
+      grid.appendChild(tile);
+    });
+    ov.style.display = "flex";
+    const f = document.getElementById("learnTile_" + (firstUndone ? firstUndone.id : LEARN_LESSONS[0].id));
+    if (f) f.focus();
+  }
+  // ---- A lesson = a finished sample level with one piece taken out. Steps follow board state like the basic tutorial; once the kid
+  // presses Play the lesson only watches: a quiet ring after a while without progress, a one-line hint after a longer while.
+  function startLesson(lesson) {
+    const go = () => startTutorial(lesson.steps(), { finishDelayMs: 3500, lesson: { def: lesson, acked: {}, idx: {} }, load: () => lesson.load(),
+      onFinish: () => { learnMarkDone(lesson.entry()); setTimeout(() => openLearnCard({ next: true, fromTutorial: true }), 400); } });
+    if (learnFromTutorial || snapshotIsEmptyProject(captureProjectSnapshot())) { go(); return; }
+    confirmReplaceProject("Open the \"" + lesson.name + "\" lesson?", "Yes, open it").then(ok => { if (ok) go(); });
+  }
+  function ttHero() { const p = actors.find(a => a.isPlayer); return p ? { x: (p.x + p.w / 2) / TILE, y: (p.y + p.h / 2) / TILE } : null; }
+  function ttNear(h, c) { return !!h && Math.hypot(h.x - (c[0] + 0.5), h.y - (c[1] + 0.5)) <= 1.4; }
+  function ttHotRoomName() { const r = rooms.find(x => x.id === currentRoomId); return r ? r.name : ""; }
+  const TT_HINTS = {
+    "Ceiling Walk": [{ c: [5, 16], t: "Walk onto your switch." }, { c: [16, 1], t: "Walk along the ceiling to this switch." }, { c: [22, 16], t: "Now walk to the door." }],
+    "Four Walls": [{ c: [16, 16], t: "Step on this switch." }, { c: [22, 4], t: "Walk up the wall to this switch." }, { c: [6, 1], t: "Walk along the ceiling to this switch." }, { c: [1, 5], t: "Walk down the wall to this switch." }, { c: [5, 16], t: "Walk to the door." }],
+    "Heavy Lifting": [{ c: [6, 16], t: "Step on this switch. The crate floats up." }, { c: [18, 1], t: "Walk past the crate to this switch." }, { c: [22, 16], t: "Walk to the door." }],
+    "The Spin": [{ c: [3, 15], t: "Step on this switch." }, { c: [19, 1], t: "Walk along the ceiling to this switch." }, { c: [22, 10], t: "Walk down the wall to this switch." }, { c: [1, 7], t: "Walk to the flag." }]
+  };
+  const TT_DICE = [[11, 16], [11, 1], [1, 9]];
+  function ttHintTarget() {
+    const L = tutorial.lesson, name = ttHotRoomName(), h = ttHero();
+    if (name === "Dice Room") {
+      if (gravityDir === "right" || ttNear(h, [22, 9])) return { c: [22, 9], t: "Walk to the door." };
+      let best = TT_DICE[0], bd = 1e9;
+      TT_DICE.forEach(c => { const d = h ? Math.hypot(h.x - c[0], h.y - c[1]) : 0; if (d < bd) { bd = d; best = c; } });
+      return { c: best, t: "Step on a switch and see where gravity goes." };
+    }
+    const list = TT_HINTS[name];
+    if (!list) return null;
+    const i = L.idx[name] || 0;
+    return list[Math.min(i, list.length - 1)];
+  }
+  // Called every frame while the "run" step is current: latches reached targets, tracks progress, decides how loud the hint is.
+  function ttRunUpdate() {
+    const L = tutorial.lesson, now = tutNow(), h = ttHero();
+    if (appMode === "play" && playSessionEnded === "win") L.won = true;
+    if (!h || appMode !== "play" || gamePaused || now < playReadyUntil) { L.progressAt = now; return; }
+    if (!L.runStart) { L.runStart = now; L.progressAt = now; L.anchor = null; L.idx = L.idx || {}; }
+    const name = ttHotRoomName();
+    if (L.room !== name) { L.room = name; L.progressAt = now; L.anchor = null; }
+    const list = TT_HINTS[name];
+    if (list) {
+      let i = L.idx[name] || 0;
+      while (i < list.length - 1 && ttNear(h, list[i].c)) { i++; L.progressAt = now; }
+      L.idx[name] = i;
+    }
+    if (!L.anchor) L.anchor = { x: h.x, y: h.y };
+    if (Math.hypot(h.x - L.anchor.x, h.y - L.anchor.y) >= 4) { L.anchor = { x: h.x, y: h.y }; L.progressAt = now; }
+    if (L.lastDir !== gravityDir) { L.lastDir = gravityDir; L.progressAt = now; }
+    if (L.lastLives !== lives) { L.lastLives = lives; L.progressAt = now; }
+  }
+  const TT_QUIET_MS = 25000, TT_TEXT_MS = 60000, TT_INVITE_MS = 7000;
+  function ttHintLevel() {
+    const L = tutorial.lesson, now = tutNow();
+    if (!L.runStart || appMode !== "play" || playSessionEnded) return 0;
+    if (!L.inviteDone && now - L.runStart < TT_INVITE_MS) return 2;       // the first moment in Play: say where to go, then back off
+    L.inviteDone = true;
+    const idle = now - L.progressAt;
+    return idle >= TT_TEXT_MS ? 2 : idle >= TT_QUIET_MS ? 1 : 0;
+  }
+  const TILT_LESSON = {
+    id: "tilt", name: "Tilt Tower",
+    entry: () => LEARN_LESSONS.find(l => l.id === "tilt"),
+    load: () => {
+      loadExampleGameNow(buildTiltTowerGame, "Tilt Tower", { skipConfirm: true });
+      // take the first switch of the sequence out; the kid puts it back
+      const hot = rooms.find(r => r.id === currentRoomId);
+      board[16][5] = null; if (hot.gravButtons) delete hot.gravButtons["5,16"];
+      selectedChannelColor = null; selectedButtonOpt = "toggle";
+      snapshotCurrentRoomState();
+    },
+    steps: () => {
+      const placed = () => { const hot = rooms.find(r => r.id === currentRoomId); return ttHotRoomName() === "Ceiling Walk" && !!board[16][5] && board[16][5].startsWith(PUSH_BUTTON_GEOMETRY + ":") && !!hot.gravButtons && hot.gravButtons["5,16"] === "up"; };
+      return [
+        { name: "see", applies: () => appMode === "build", say: () => ({ t: "Gravity switches", b: "Touch one and gravity changes. Let's put one in.", ok: true }), done: () => placed() || !!(tutorial.acked && tutorial.acked.see) || !!(tutorial.lesson.acked && tutorial.lesson.acked.see),
+          target: () => ({ cell: { x: 16, y: 1, w: 1, h: 1 } }) },
+        { name: "pick", applies: () => appMode === "build", say: () => ({ b: "Pick the switch." }), done: () => placed() || (paintMode === "tile" && selectedGeometry === PUSH_BUTTON_GEOMETRY),
+          target: () => tutSwatchTarget('#fixtureSwatches .swatch[data-name="switch"]', "modeObject", "object") },
+        { name: "opt", applies: () => appMode === "build", say: () => ({ b: "Pick the up arrow. It sends gravity up." }), done: () => placed() || selectedButtonOpt === "up",
+          target: () => ({ sel: '#buttonOptSwatches .swatch[data-opt="up"]' }) },
+        { name: "place", applies: () => appMode === "build", say: () => ({ b: "Click the glowing square to place it." }), done: () => placed(),
+          target: () => ({ cell: { x: 5, y: 16, w: 1, h: 1 } }) },
+        { name: "play", applies: () => appMode === "build", say: () => ({ b: "Press Play and try it!" }), done: () => appMode === "play" || !!(tutorial.lesson.won), target: () => ({ sel: "#modePlayBtn" }) },
+        { name: "run", applies: () => appMode === "play", nodim: true, done: () => !!tutorial.lesson.won,
+          say: () => { const h = ttHintTarget(); return (h && ttHintLevel() === 2) ? { b: h.t } : null; },
+          target: () => { ttRunUpdate(); const h = ttHintTarget(), lv = ttHintLevel(); return (h && lv > 0) ? { cell: { x: h.c[0], y: h.c[1], w: 1, h: 1 } } : null; } }
+      ];
+    }
+  };
   window.addEventListener("keydown", (e) => { if (tutorial && e.key === "Escape") { e.preventDefault(); quitTutorial(); } });
 
   // ===== TELEMETRY (removable) =====

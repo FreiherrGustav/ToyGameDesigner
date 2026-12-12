@@ -29,7 +29,7 @@ fs.writeFileSync('/tmp/tut3_hooked.html', src);
 
   for (const [w, h] of [[1280, 590], [1366, 635], [1920, 1080]]) {
     const p = await open(w, h);
-    await p.click('#landingShowBtn'); await p.waitForTimeout(900);
+    await p.click('#landingShowBtn'); await p.click('#learnTile_build'); await p.waitForTimeout(900);
     const L = await p.evaluate(() => __t.layout());
     ok(JSON.stringify(L) === JSON.stringify({ player: { x: 6, y: 13 }, floor: { x: 2, y: 14, w: 11, h: 1 }, ledge: { x: 9, y: 12, w: 4, h: 2 }, enemy: { x: 2, y: 13 }, goal: { x: 12, y: 11 } }), w + ': layout is the attached picture ' + JSON.stringify(L));
     ok(await p.evaluate(() => __t.wandererLethal()) === false, w + ': the tutorial wanderer is harmless');
@@ -102,12 +102,12 @@ fs.writeFileSync('/tmp/tut3_hooked.html', src);
   }
 
   // Skip on the ground step moves on (the safety valve)
-  { const p = await open(1366, 635); await p.click('#landingShowBtn'); await p.waitForTimeout(800);
+  { const p = await open(1366, 635); await p.click('#landingShowBtn'); await p.click('#learnTile_build'); await p.waitForTimeout(800);
     await p.click('#tutNote .skip'); await p.waitForTimeout(1500);
     ok(await p.evaluate(() => __t.stepName()) === 'ledge', 'Skip moves past the ground step');
     ok(p.errs.length === 0, 'skip: no errors'); await p.close(); }
   // reduced motion: the ring snaps, no fade
-  { const p = await open(1366, 635, { reducedMotion: 'reduce' }); await p.click('#landingShowBtn'); await p.waitForTimeout(600);
+  { const p = await open(1366, 635, { reducedMotion: 'reduce' }); await p.click('#landingShowBtn'); await p.click('#learnTile_build'); await p.waitForTimeout(600);
     await p.click('#groundSwatches .swatch[data-name="grass"]'); await p.waitForTimeout(150);
     ok(near(await ring(p), (await cellRect(p, 2, 14, 11, 1)).map((v, i) => i < 2 ? v - 6 : v + 12), 3), 'reduced motion: ring is on the target within 150 ms');
     ok(p.errs.length === 0, 'reduced: no errors'); await p.close(); }

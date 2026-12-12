@@ -28,7 +28,7 @@ fs.writeFileSync('/tmp/tut2_hooked.html', src);
   const pick = async (p, tabSel, sel) => { await p.click(tabSel); await p.click(sel); };
   const settle = p => p.waitForTimeout(350);
   const clickCell = async (p, x, y) => { const r = await cellRect(p, x, y); await p.mouse.click(r[0] + r[2] / 2, r[1] + r[3] / 2); };
-  const start = async p => { await p.click('#landingShowBtn'); await settle(p); };
+  const start = async p => { await p.click('#landingShowBtn'); await p.click('#learnTile_build'); await settle(p); };
   const shot = (p, n) => shotDir && (fs.mkdirSync(shotDir, { recursive: true }), p.screenshot({ path: path.join(shotDir, n + '.png') }));
   const nothing = p => p.evaluate(() => !document.getElementById('tutLayer') && !document.getElementById('tutClose'));
 
@@ -152,7 +152,7 @@ fs.writeFileSync('/tmp/tut2_hooked.html', src);
     await p.click('#landingMakeBtn'); await p.waitForTimeout(1500);
     const snap = await p.evaluate(() => __t.snap());
     await p.evaluate(() => { document.getElementById('homeLogo').click(); }); await settle(p);
-    await p.click('#landingShowBtn'); await settle(p);
+    await p.click('#landingShowBtn'); await p.click('#learnTile_build'); await settle(p);
     if (n >= 1) { await pick(p, '#modeGround', '#groundSwatches .swatch[data-name="grass"]'); const a = await cellRect(p, 2, 14), z = await cellRect(p, 12, 14); await p.mouse.move(a[0] + 5, a[1] + 5); await p.mouse.down(); await p.mouse.move(z[0] + 5, z[1] + 5, { steps: 10 }); await p.mouse.up(); }
     if (n >= 2) { for (const row of [12, 13]) { const a = await cellRect(p, 9, row), z = await cellRect(p, 12, row); await p.mouse.move(a[0] + 5, a[1] + 5); await p.mouse.down(); await p.mouse.move(z[0] + 5, z[1] + 5, { steps: 8 }); await p.mouse.up(); } }
     if (n >= 3) { await pick(p, '#modeCharacter', '#playerSwatchRow .swatch[data-name="player"]'); await clickCell(p, 6, 13); }
