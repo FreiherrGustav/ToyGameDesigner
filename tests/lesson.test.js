@@ -9,7 +9,7 @@ const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('dialog',d=>d.accep
 await p.goto('file://'+COPY);await p.waitForTimeout(1200);
 await p.click('#landingShowBtn');await p.waitForTimeout(400);
 chk('card open',await p.$eval('#learnOverlay',e=>getComputedStyle(e).display)==='flex');
-chk('three tiles',(await p.$$('#learnGrid .sampleTile')).length===3);
+chk('four tiles',(await p.$$('#learnGrid .sampleTile')).length===4);
 chk('start here on build',await p.$eval('#learnTile_build',e=>e.classList.contains('start')));
 await p.click('#learnTile_tilt');await p.waitForTimeout(900);
 chk('tutorial active',await p.evaluate(()=>!!__t.tut()));

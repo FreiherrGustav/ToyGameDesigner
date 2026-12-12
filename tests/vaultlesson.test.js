@@ -8,7 +8,7 @@ let ok=0,bad=0;const chk=(n,c,x)=>{if(c){ok++}else{bad++;console.log('FAIL',n,x=
 const errs=[];p.on('pageerror',e=>errs.push(e.message));
 await p.goto('file://'+require('os').tmpdir()+'/vault_copy.html');await p.waitForTimeout(1200);
 await p.click('#landingShowBtn');await p.waitForTimeout(300);
-chk('3 tiles',(await p.$$('#learnGrid .sampleTile')).length===3);
+chk('4 tiles',(await p.$$('#learnGrid .sampleTile')).length===4);
 await p.click('#learnTile_vault');await p.waitForTimeout(2200);
 const step=()=>p.evaluate(()=>__t.tut()&&__t.tut().curName);
 chk('in play',await p.evaluate(()=>__t.mode())==='play');

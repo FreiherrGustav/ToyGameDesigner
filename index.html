@@ -17327,6 +17327,45 @@
       ];
     }
   };
+  // ---- One Little Push lesson: the cannon under crate 1 is taken out. The kid puts it back (up and right), presses Play, walks onto the red pad
+  // (the only push) and watches the machine run. Hints: red pad first, then (if it stalls) the cannon, then the flag once the green gate is open.
+  const OLP_CANNON = [4, 10];
+  function olpCannonKey() { const c = board[OLP_CANNON[1]] && board[OLP_CANNON[1]][OLP_CANNON[0]]; return c || ""; }
+  function olpCannonOk() { return olpCannonKey().startsWith(CANNON2_ORDER[0] + ":"); }
+  function olpCannonAny() { return olpCannonKey().startsWith("cannon2-"); }
+  function olpLatch(L, h, now) {
+    const sig = ["red", "blue", "green", "yellow"].map(c => (isChannelOn(c) ? 1 : 0)).join("");
+    if (L.chanSig !== sig) { L.chanSig = sig; L.progressAt = now; }
+    if (isChannelOn("red") || ttNear(h, [4, 16])) L.redDone = true;
+  }
+  function olpHint(L) {
+    if (isChannelOn("green")) return { c: [22, 16], t: "The way is open. Walk to the flag!" };
+    if (!L.redDone) return { c: [4, 16], t: "Walk onto the red pad. That is the only push." };
+    if (!olpCannonOk()) return { c: OLP_CANNON, t: "The cannon must point up and to the right." };
+    return { c: OLP_CANNON, t: "Watch the machine run!" };
+  }
+  const OLP_LESSON = {
+    id: "olp", name: "One Little Push", hint: olpHint, latch: olpLatch,
+    entry: () => LEARN_LESSONS.find(l => l.id === "olp"),
+    load: () => {
+      loadExampleGameNow(buildOneLittlePushGame, "One Little Push", { skipConfirm: true });
+      board[OLP_CANNON[1]][OLP_CANNON[0]] = null;       // take the first cannon out; the kid puts it back
+      snapshotCurrentRoomState();
+    },
+    steps: () => [
+      { name: "see", applies: () => appMode === "build", say: () => ({ t: "Cannons", b: "A bomb will knock this block away. The crate falls. Let's catch it with a cannon.", ok: true }),
+        done: () => olpCannonOk() || !!(tutorial.acked && tutorial.acked.see), target: () => ({ cell: { x: 4, y: 8, w: 1, h: 1 } }) },
+      { name: "pick", applies: () => appMode === "build", say: () => ({ b: "Pick the cannon." }), done: () => olpCannonOk() || (paintMode === "tile" && CANNON2_ORDER.includes(selectedGeometry)),
+        target: () => tutSwatchTarget('#objectSwatches .swatch[data-name="cannon"]', "modeObject", "object") },
+      { name: "place", applies: () => appMode === "build", say: () => ({ b: olpCannonAny() ? "Click the cannon again to turn it up and to the right." : "Click the glowing square, under the block." }),
+        done: () => olpCannonOk(), target: () => ({ cell: { x: OLP_CANNON[0], y: OLP_CANNON[1], w: 1, h: 1 } }) },
+      { name: "play", applies: () => appMode === "build", say: () => ({ b: "Press Play. Then give it one little push." }), done: () => appMode === "play" || !!tutorial.lesson.won, target: () => ({ sel: "#modePlayBtn" }) },
+      { name: "run", applies: () => appMode === "play", nodim: true, done: () => !!tutorial.lesson.won,
+        say: () => { const h = ttHintTarget(); return (h && ttHintLevel() === 2) ? { b: h.t } : null; },
+        target: () => { ttRunUpdate(); const h = ttHintTarget(), lv = ttHintLevel(); return (h && lv > 0) ? { cell: { x: h.c[0], y: h.c[1], w: 1, h: 1 } } : null; } }
+    ]
+  };
+  LEARN_LESSONS.push({ id: "olp", name: "One Little Push", draw: drawOneLittlePushIcon, doneKey: LEARN_PREFIX + "olp", start: () => startLesson(OLP_LESSON) });
   window.addEventListener("keydown", (e) => { if (tutorial && e.key === "Escape") { e.preventDefault(); quitTutorial(); } });
 
   // ===== TELEMETRY (removable) =====
