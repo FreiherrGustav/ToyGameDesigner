@@ -17011,7 +17011,7 @@
   // piece is picked, at a sensible empty board spot. A tab click selects that tab's last piece, so prep neutralizes
   // the selection (paintMode "erase" highlights nothing) to keep "swatch first" honest.
   const TUT_DONE_KEY = "toyGameDesigner.tutorialDone";
-  const TUT_BUILD_STEPS = ["ground", "ledge", "player", "enemy", "goal", "place"], TUT_SKIPPABLE = ["ground", "ledge", "enemy"];
+  const TUT_BUILD_STEPS = ["ground", "ledge", "player", "enemy", "goal", "place", "carry"], TUT_SKIPPABLE = ["ground", "ledge", "enemy"];
   function tutNeutral() { paintMode = "erase"; renderAll(); }
   function tutShowTab(tabId, tab) {
     if (activeTab !== tab) { document.getElementById(tabId).click(); tutNeutral(); }
@@ -17120,6 +17120,7 @@
   let learnFromTutorial = false;
   const LEARN_LESSONS = [
     { id: "build", name: "Build your first level", draw: drawLearnBuildIcon, doneKey: TUT_DONE_KEY, start: () => startShowMeHow() },
+    { id: "vault", name: "Stonekeeper's Vault", draw: drawStonekeepersVaultIcon, doneKey: LEARN_PREFIX + "vault", start: () => startLesson(VAULT_LESSON) },
     { id: "tilt", name: "Tilt Tower", draw: drawTiltTowerIcon, doneKey: LEARN_PREFIX + "tilt", start: () => startLesson(TILT_LESSON) }
   ];
   function closeLearnCard() { const o = document.getElementById("learnOverlay"); if (o) o.style.display = "none"; }
@@ -17173,6 +17174,11 @@
   };
   const TT_DICE = [[11, 16], [11, 1], [1, 9]];
   function ttHintTarget() {
+    const L = tutorial.lesson;
+    if (L.def && L.def.hint) return L.def.hint(L);
+    return ttTiltHint();
+  }
+  function ttTiltHint() {
     const L = tutorial.lesson, name = ttHotRoomName(), h = ttHero();
     if (name === "Dice Room") {
       if (gravityDir === "right" || ttNear(h, [22, 9])) return { c: [22, 9], t: "Walk to the door." };
@@ -17189,16 +17195,20 @@
   function ttRunUpdate() {
     const L = tutorial.lesson, now = tutNow(), h = ttHero();
     if (appMode === "play" && playSessionEnded === "win") L.won = true;
-    if (!h || appMode !== "play" || gamePaused || now < playReadyUntil) { L.progressAt = now; return; }
+    if (!h || appMode !== "play" || gamePaused || playReadyUntil != null) { L.progressAt = now; return; }
     if (!L.runStart) { L.runStart = now; L.progressAt = now; L.anchor = null; L.idx = L.idx || {}; }
     const name = ttHotRoomName();
     if (L.room !== name) { L.room = name; L.progressAt = now; L.anchor = null; }
-    const list = TT_HINTS[name];
-    if (list) {
-      let i = L.idx[name] || 0;
-      while (i < list.length - 1 && ttNear(h, list[i].c)) { i++; L.progressAt = now; }
-      L.idx[name] = i;
+    if (L.def && L.def.latch) L.def.latch(L, h, now);
+    else {
+      const list = TT_HINTS[name];
+      if (list) {
+        let i = L.idx[name] || 0;
+        while (i < list.length - 1 && ttNear(h, list[i].c)) { i++; L.progressAt = now; }
+        L.idx[name] = i;
+      }
     }
+    { const pl = actors.find(a => a.isPlayer); const cv = pl ? pl.carrying : null; if (L.lastCarry !== cv) { L.lastCarry = cv; L.progressAt = now; } }
     if (!L.anchor) L.anchor = { x: h.x, y: h.y };
     if (Math.hypot(h.x - L.anchor.x, h.y - L.anchor.y) >= 4) { L.anchor = { x: h.x, y: h.y }; L.progressAt = now; }
     if (L.lastDir !== gravityDir) { L.lastDir = gravityDir; L.progressAt = now; }
@@ -17213,6 +17223,81 @@
     const idle = now - L.progressAt;
     return idle >= TT_TEXT_MS ? 2 : idle >= TT_QUIET_MS ? 1 : 0;
   }
+  // ---- Stonekeeper's Vault lesson: starts in Play. Grab a crate (E), carry it onto the red plate, put it down; the gate opens. After that
+  // it only hints, from a per-room ordered task list: put a crate (or throw the stone) on a plate, take the key, walk into the locked door, take the door.
+  // Plate tasks are done when their channel has been on; keys by the held-key flag; "reach" tasks by walking up to the cell.
+  const VAULT_TASKS = {
+    "The Entry Hall": [
+      { type: "plate", color: "red", cell: [11, 8] }, { type: "plate", color: "brown", cell: [18, 13] },
+      { type: "key", color: "cyan", cell: [8, 1], t: "The gate is open. Fetch the key." }, { type: "reach", cell: [20, 8], t: "Walk into the locked door. The key opens it." }, { type: "reach", cell: [23, 8], t: "Go through the door." }],
+    "The Cold Vault": [
+      { type: "plate", color: "red", cell: [7, 4] }, { type: "plate", color: "blue", cell: [15, 12] }, { type: "plate", color: "yellow", cell: [20, 4] }, { type: "plate", color: "pink", cell: [6, 16] },
+      { type: "key", color: "yellow", cell: [9, 16], t: "Fetch the yellow key." }, { type: "reach", cell: [21, 8], t: "Walk into the yellow locked door." }, { type: "reach", cell: [23, 8], t: "Go through the door." }],
+    "The Stonekeeper's Chamber": [
+      { type: "plate", color: "green", cell: [7, 4] }, { type: "plate", color: "purple", cell: [16, 8], throwIt: true },
+      { type: "key", color: "yellow", cell: [16, 14], t: "Fetch the key." }, { type: "reach", cell: [18, 14], t: "Walk into the locked door." }, { type: "reach", cell: [21, 14], t: "Walk to the flag!" }]
+  };
+  function vaultOnPlate(a) { const cx = Math.floor((a.x + a.w / 2) / TILE), cy = Math.floor((a.y + a.h / 2) / TILE); const c = board[cy] && board[cy][cx]; return !!c && c.startsWith("plate:"); }
+  // the nearest loose crate (or stone, for a throw) that is not already holding a plate down
+  function vaultNearestLoose(h, stone) {
+    let best = null, bd = 1e9;
+    actors.forEach(a => {
+      const d = actorDefs[a.defId]; if (!d || a.carried || a.isPlayer) return;
+      if (stone ? d.temperament !== LARGE_STONE_KIND : d.temperament !== PUSHABLE_KIND) return;
+      if (vaultOnPlate(a)) return;
+      const dist = h ? Math.hypot(h.x - (a.x + a.w / 2) / TILE, h.y - (a.y + a.h / 2) / TILE) : 0;
+      if (dist < bd) { bd = dist; best = a; }
+    });
+    return best ? [Math.floor((best.x + best.w / 2) / TILE), Math.floor((best.y + best.h / 2) / TILE)] : null;
+  }
+  function vaultTaskDone(t, h) {
+    if (t.type === "plate") return !!isChannelOn(t.color);
+    if (t.type === "key") return !!keyChannelsUnlocked[t.color] || ttNear(h, t.cell);
+    return ttNear(h, t.cell);
+  }
+  function vaultLatch(L, h, now) {
+    const name = ttHotRoomName(), list = VAULT_TASKS[name];
+    if (!list) return;
+    let i = L.idx[name] || 0;
+    while (i < list.length - 1 && vaultTaskDone(list[i], h)) { i++; L.progressAt = now; }
+    L.idx[name] = i;
+  }
+  function vaultHint(L) {
+    const name = ttHotRoomName(), list = VAULT_TASKS[name], h = ttHero();
+    if (!list) return null;
+    const task = list[Math.min(L.idx[name] || 0, list.length - 1)];
+    if (task.type !== "plate") return { c: task.cell, t: task.t };
+    const pl = actors.find(a => a.isPlayer), carrying = pl && pl.carrying != null;
+    if (carrying) return { c: task.cell, t: task.throwIt ? "Hold E, then let go to throw it onto the plates." : "Carry it onto the glowing plate. Press E to put it down." };
+    const src = vaultNearestLoose(h, !!task.throwIt);
+    return src ? { c: src, t: task.throwIt ? "Walk up to the stone and press E to pick it up." : "Walk up to a crate and press E to pick it up." } : { c: task.cell, t: "Put something heavy on the glowing plate." };
+  }
+  const VAULT_LESSON = {
+    id: "vault", name: "Stonekeeper's Vault", hint: vaultHint, latch: vaultLatch,
+    entry: () => LEARN_LESSONS.find(l => l.id === "vault"),
+    load: () => {
+      loadExampleGameNow(buildStonekeepersVaultGame, "Stonekeeper's Vault", { skipConfirm: true });
+      snapshotCurrentRoomState();
+      enterPlayMode();
+    },
+    steps: () => {
+      const hRoom1 = () => ttHotRoomName() === "The Entry Hall";
+      const redOn = () => !!(tutorial.lesson.redDone) || (hRoom1() && !!isChannelOn("red") && (tutorial.lesson.redDone = true));
+      return [
+        { name: "play", applies: () => appMode === "build", say: () => ({ b: "Press Play to carry on." }), done: () => appMode === "play" || !!tutorial.lesson.won, target: () => ({ sel: "#modePlayBtn" }) },
+        { name: "grab", applies: () => appMode === "play" && hRoom1(), nodim: true, say: () => ({ b: "Walk up to the crate and press E to pick it up." }),
+          done: () => redOn() || (() => { const p = actors.find(a => a.isPlayer); return !!p && p.carrying != null; })(),
+          target: () => { const c = vaultNearestLoose(ttHero(), false); return (playSessionEnded || playReadyUntil != null) ? null : (c ? { cell: { x: c[0], y: c[1], w: 1, h: 1 } } : null); } },
+        { name: "carry", applies: () => appMode === "play" && hRoom1(), nodim: true,
+          say: () => { const p = actors.find(a => a.isPlayer); return (p && p.carrying != null) ? { b: "Carry it onto the glowing plate. Press E to put it down." } : { b: "Pick the crate up again: press E next to it." }; },
+          done: () => redOn(),
+          target: () => { const p = actors.find(a => a.isPlayer); if (p && p.carrying != null) return { cell: { x: 11, y: 8, w: 1, h: 1 } }; const c = vaultNearestLoose(ttHero(), false); return c ? { cell: { x: c[0], y: c[1], w: 1, h: 1 } } : null; } },
+        { name: "run", applies: () => appMode === "play", nodim: true, done: () => !!tutorial.lesson.won,
+          say: () => { const h = ttHintTarget(); return (h && ttHintLevel() === 2) ? { b: h.t } : null; },
+          target: () => { ttRunUpdate(); const h = ttHintTarget(), lv = ttHintLevel(); return (h && lv > 0) ? { cell: { x: h.c[0], y: h.c[1], w: 1, h: 1 } } : null; } }
+      ];
+    }
+  };
   const TILT_LESSON = {
     id: "tilt", name: "Tilt Tower",
     entry: () => LEARN_LESSONS.find(l => l.id === "tilt"),

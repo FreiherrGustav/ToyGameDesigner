@@ -76,7 +76,7 @@ fs.writeFileSync('/tmp/blank_hooked.html', src);
     let c0 = confirms; await p.click('#landingTakeApartBtn'); await p.waitForTimeout(400); ok(confirms === c0, 'empty project: Take it apart asks nothing');
     await p.context().close();
     const q = await mk(1366, 768, '#t'); await q.evaluate(() => { __b.place(3, 10); __b.save(); }); await reload(q); await home(q);
-    c0 = confirms; await q.click('#landingTakeApartBtn'); await q.waitForTimeout(400); ok(confirms === c0 + 1, 'project with work: Take it apart still confirms');
+    await q.click('#landingTakeApartBtn'); await q.waitForTimeout(400); ok(await q.evaluate(() => document.getElementById('askOverlay').classList.contains('open')), 'project with work: Take it apart still confirms (in-app dialog)'); await q.click('#askNo');
     await q.context().close(); }
 
   // 7. tutorial quit and finish
@@ -87,6 +87,7 @@ fs.writeFileSync('/tmp/blank_hooked.html', src);
     await p.context().close();
     const f = await mk(1366, 768, ''); await f.click('#landingShowBtn'); await f.click('#learnTile_build'); await f.waitForTimeout(600);
     await f.evaluate(() => { for (let x = 2; x < 13; x++) __b.place(x, 14); __b.finish(); }); await f.waitForTimeout(300);
+    await f.waitForTimeout(700); await f.click('#learnClose'); // the What-next card opens after a finish
     i = await info(f); ok(!i.tut && i.tiles >= 11 && i.sky > 100, 'finish leaves the board with the sky ' + JSON.stringify(i));
     const cap = await f.evaluate(() => __b.cap()); await home(f); await make(f); ok(cap === await f.evaluate(() => __b.cap()), 'after finish, Make a game restores the tutorial board'); await shot(f, '7-after-finish'); await f.context().close(); }
 

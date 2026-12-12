@@ -106,7 +106,7 @@ const open = async (b, vp, hash) => {
   {
     const { ctx, page, errors } = await open(browser, { width: 1366, height: 635 }, "#t");
     const hint = async () => ev(page, "()=>{keyHintCacheAt=-1e9;return keyHintText()}");
-    const loadPlay = async (id) => { await ev(page, `()=>{const g=SAMPLE_GAMES.find(g=>g.id==='${id}');loadExampleGame(g.builder,g.name,{skipConfirm:true});enterPlayMode();playReadyUntil=null;}`); await page.waitForTimeout(500); };
+    const loadPlay = async (id) => { await ev(page, `()=>{const g=SAMPLE_GAMES.concat(UNLISTED_SAMPLES).find(g=>g.id==='${id}');loadExampleGame(g.builder,g.name,{skipConfirm:true});enterPlayMode();playReadyUntil=null;}`); await page.waitForTimeout(500); };
     await loadPlay("rock-bottom"); const rb = await hint();
     await loadPlay("crossing-guard"); const cg = await hint();
     await loadPlay("the-over-engineered-escape"); const oe = await hint();
