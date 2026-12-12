@@ -12943,7 +12943,7 @@
       carve(G, ed);
       const sp = new Set(["1,15", "21,3"]);
       const de = deadEnds(ed, [1, 15], sp);
-      [de[0], de[2], de[4]].forEach(([x, y], i) => hazard(x, y, i === 1 ? MINE : SPK, true));       // three traps, each at the end of a side passage (so avoidable), with holes that show a little of what is there
+      [de[0], de[2], de[4]].forEach(([x, y], i) => { hazard(x, y, i === 1 ? MINE : SPK, true); cover(x, y, "veil"); });       // three traps, each at the end of a side passage (so avoidable), under the same peek-through picture as the path
       door(0, 15);                               // the way in (back to Still Lost)
       open(22, 3); door(23, 3);                  // false exit (the old east door)
       open(15, 16); door(15, 17);                // another false exit, in the bottom wall
@@ -12965,7 +12965,9 @@
         if (h || v) lanes.push([x, y, bdHash(x, y, 91)]);
       }
       lanes.sort((a, b) => a[2] - b[2]).slice(0, 3).forEach(([x, y]) => cover(x, y, "wall"));
-      wall(7, 8); cover(7, 8, "veil");            // solid wall that looks like path (peek-through)
+      wall(6, 7); cover(6, 7, "veil");            // solid wall that looks like path (peek-through): 7th column, 8th row from the top, counting from 1
+      open(1, 6); cover(1, 6, "wall");            // 2nd column, 7th row: wall-looking and walkable
+      open(3, 10); cover(3, 10, "wall");          // 4th column, 11th row: a wall square turned into a wall-looking, walkable one
       open(20, 9); cover(20, 9, "wall");          // secret passages: wall-looking, walkable (10th row from the top, 4th column from the right)
       open(7, 2); cover(7, 2, "wall");
       Object.assign(r3.startPos, at(1, 15));
